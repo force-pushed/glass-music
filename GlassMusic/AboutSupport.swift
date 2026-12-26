@@ -85,8 +85,7 @@ enum ChangelogStore {
             version: "0.1.6",
             title: "命名统一为 Glass",
             features: [
-                "代码与资源标识统一改名：Beans* / beans.* → Glass* / glass.*（类型名、函数名、UserDefaults 键、通知名、日志目录 GlassLogs、Documents 下的 GlassShare / GlassLyricBackground / GlassWallpapers；文件改名 GlassApp.swift / GlassEqualizer.swift / GlassLogger.swift）",
-                "新增 LegacyMigration：首次启动时把旧版 beans.* 的 UserDefaults 数据一次性迁到 glass.*，并把旧目录改名，老用户的设置、账号、收藏、歌单、播放状态等都保留"
+                "代码与资源标识统一改名（类型名、函数名、UserDefaults 键、通知名、日志目录 GlassLogs、Documents 下的 GlassShare / GlassLyricBackground / GlassWallpapers；文件改名 GlassApp.swift / GlassEqualizer.swift / GlassLogger.swift）",
             ],
             fixes: []
         ),

@@ -1,6 +1,6 @@
 name: CI
 
-# 每次 push / PR：在 GitHub 的 macOS 26 机器（Xcode 26.6）上生成工程、编译、跑单元测试与 UI 冒烟测试。
+# 每次 push / PR：在 GitHub 的 xcode-27 镜像（Xcode 27.1）上生成工程、编译、跑单元测试与 UI 冒烟测试。
 # 不需要任何签名材料：模拟器构建全部 CODE_SIGNING_ALLOWED=NO。
 
 on:
@@ -18,19 +18,19 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  XCODE_APP: /Applications/Xcode_26.6.app
+  XCODE_APP: /Applications/Xcode_27.1.app
   PROJECT: GlassMusic.xcodeproj
   SCHEME: GlassMusic
 
 jobs:
   build-test:
-    name: Build & Test (Xcode 26.6)
-    runs-on: macos-26
+    name: Build & Test (Xcode 27.1)
+    runs-on: xcode-27
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
 
-      - name: Select Xcode 26.6
+      - name: Select Xcode 27.1
         run: |
           sudo xcode-select -s "$XCODE_APP"
           xcodebuild -version

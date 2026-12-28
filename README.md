@@ -71,10 +71,10 @@
 
 ```bash
 xcodegen generate          # 生成 GlassMusic.xcodeproj
-open GlassMusic.xcodeproj  # 需要 Xcode 26.x
+open GlassMusic.xcodeproj  # 需要 Xcode 27.x
 ```
 
-编译、测试、截图、出包都在 GitHub Actions 的 `macos-26` 机器（Xcode 26.6）上完成：
+编译、测试、截图、出包都在 GitHub Actions 的 `xcode-27` 镜像（Xcode 27.1）上完成：
 
 | 工作流 | 触发 | 做什么 |
 |---|---|---|

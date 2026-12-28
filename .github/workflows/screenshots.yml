@@ -15,19 +15,19 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  XCODE_APP: /Applications/Xcode_26.6.app
+  XCODE_APP: /Applications/Xcode_27.1.app
   PROJECT: GlassMusic.xcodeproj
   SCHEME: GlassMusic
 
 jobs:
   screenshots:
     name: Screenshots (iOS Simulator)
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
 
-      - name: Select Xcode 26.6
+      - name: Select Xcode 27.1
         run: |
           sudo xcode-select -s "$XCODE_APP"
           xcodebuild -version

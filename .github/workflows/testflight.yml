@@ -8,30 +8,30 @@ permissions:
 
 jobs:
   upload:
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - name: Select Xcode
-        run: sudo xcode-select -s /Applications/Xcode_27.0.app
+        run: sudo xcode-select -s /Applications/Xcode_27.1.app
       - name: Install XcodeGen
         run: HOMEBREW_NO_REQUIRE_TAP_TRUST=1 brew install xcodegen
       - name: Generate project
         run: xcodegen generate
       - name: Install signing assets
         env:
-          P12: ${{ secrets.APPLE_DISTRIBUTION_P12 }}
+          P12_B64: ${{ secrets.APPLE_DIST_P12_B64 }}
           P12_PASSWORD: ${{ secrets.APPLE_P12_PASSWORD }}
-          PROFILE: ${{ secrets.APPLE_PROVISIONING_PROFILE }}
+          PROFILE_B64: ${{ secrets.APPLE_PROFILE_B64 }}
         run: |
           security create-keychain -p build_password build.keychain-db
           security default-keychain -s build.keychain-db
           security unlock-keychain -p build_password build.keychain-db
           security set-keychain-settings -lut 21600 build.keychain-db
-          printf '%s' "$P12" > signing.p12
+          printf '%s' "$P12_B64" | base64 --decode > signing.p12
           security import signing.p12 -k build.keychain-db -P "$P12_PASSWORD" -T /usr/bin/codesign
           security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k build_password build.keychain-db
-          printf '%s' "$PROFILE" > profile.mobileprovision
+          printf '%s' "$PROFILE_B64" | base64 --decode > profile.mobileprovision
           mkdir -p "$HOME/Library/MobileDevice/Provisioning Profiles"
           UUID=$(/usr/libexec/PlistBuddy -c 'Print UUID' /dev/stdin < <(security cms -D -i profile.mobileprovision))
           cp profile.mobileprovision "$HOME/Library/MobileDevice/Provisioning Profiles/$UUID.mobileprovision"

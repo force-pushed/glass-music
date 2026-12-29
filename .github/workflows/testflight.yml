@@ -8,12 +8,12 @@ permissions:
 
 jobs:
   upload:
-    runs-on: xcode-27
+    runs-on: macos-26
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - name: Select Xcode
-        run: sudo xcode-select -s /Applications/Xcode_27.1.app
+        run: sudo xcode-select -s /Applications/Xcode_26.6.app
       - name: Install XcodeGen
         run: HOMEBREW_NO_REQUIRE_TAP_TRUST=1 brew install xcodegen
       - name: Generate project

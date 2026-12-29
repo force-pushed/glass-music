@@ -109,5 +109,5 @@ screenshots/             截图工作流产物 / 素材
 
 ## 致谢与许可
 
-- 本项目采用 [MIT License](LICENSE)，版权归 liudubin 所有。
+- 本项目采用 [MIT License](LICENSE)，版权归 force-pushed 所有。
 - 仅供个人学习与自用；音乐、商标及平台服务归各平台所有，请遵守各平台服务条款。

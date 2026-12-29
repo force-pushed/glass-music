@@ -33,10 +33,13 @@ jobs:
           security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k build_password build.keychain-db
           printf '%s' "$PROFILE_B64" | base64 --decode > profile.mobileprovision
           mkdir -p "$HOME/Library/MobileDevice/Provisioning Profiles"
-          UUID=$(/usr/libexec/PlistBuddy -c 'Print UUID' /dev/stdin < <(security cms -D -i profile.mobileprovision))
+          # PlistBuddy cannot read from /dev/stdin ("Cannot parse a NULL or zero-length data"),
+          # so extract the CMS-enveloped plist to a real file first.
+          security cms -D -i profile.mobileprovision > profile.plist
+          UUID=$(/usr/libexec/PlistBuddy -c 'Print UUID' profile.plist)
+          PROFILE_NAME=$(/usr/libexec/PlistBuddy -c 'Print Name' profile.plist)
           cp profile.mobileprovision "$HOME/Library/MobileDevice/Provisioning Profiles/$UUID.mobileprovision"
           echo "PROFILE_UUID=$UUID" >> "$GITHUB_ENV"
-          PROFILE_NAME=$(/usr/libexec/PlistBuddy -c 'Print Name' /dev/stdin < <(security cms -D -i profile.mobileprovision))
           echo "PROFILE_NAME=$PROFILE_NAME" >> "$GITHUB_ENV"
       - name: Archive
         run: |

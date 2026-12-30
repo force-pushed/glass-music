@@ -62,15 +62,11 @@ final class CoverColorCache {
     }
 }
 
-/// 榜单详情页的歌曲行：名次 + 歌曲，液态玻璃背景（透出整页的封面主色渐变）
+/// 榜单详情页的歌曲行：名次 + 歌曲，单层液态玻璃胶囊（和歌单页 `SongCell(glassRow: true)` 同一套 GlassPane）
 struct RankSongRow: View {
     let index: Int
     let song: Song
     let onTap: () -> Void
-
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-
-    private var corner: CGFloat { 18 }
 
     var body: some View {
         HStack(spacing: GlassListSpacing.row) {
@@ -78,21 +74,14 @@ struct RankSongRow: View {
                 .font(GlassFont.appFont(13, .bold, .rounded))
                 .foregroundStyle(index < 3 ? Color(red: 1.0, green: 0.78, blue: 0.35) : Color.white.opacity(0.52))
                 .frame(width: 22, alignment: .trailing)
+            // 玻璃只由下面这一层 GlassPane 画；关掉 SongCell 自带的行玻璃，否则「Apple 简洁」样式下会双层
             SongCell(song: song, suppressNativeCleanRowGlass: true, forceLightText: true, onTap: onTap)
         }
         // 内部的 SongCell 已经带了 rowVertical 的垂直留白，这一层只补水平方向，避免留白叠两份
         .padding(.horizontal, GlassListSpacing.row)
         .background {
-            // 不用 GlassPane（iOS 26 glassEffect）：液态玻璃会把行内容再采样折射一遍，
-            // 首行会多出一层内嵌的圆角框残影，滚动时也费 —— 背景是纯深色渐变，静态填充即可
-            RoundedRectangle(cornerRadius: corner, style: .continuous)
-                .fill(Color.white.opacity(reduceTransparency ? 0.06 : 0.10))
+            GlassPane(shape: RoundedRectangle(cornerRadius: 16, style: .continuous))
         }
-        .overlay {
-            RoundedRectangle(cornerRadius: corner, style: .continuous)
-                .strokeBorder(.white.opacity(0.12), lineWidth: 0.6)
-        }
-        .clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
         .padding(.vertical, GlassListSpacing.cardGap / 2)
     }
 }

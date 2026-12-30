@@ -1727,20 +1727,11 @@ struct QQPlaylistSongsSheet: View {
                             MediaSearchField(text: $searchText)
                             Color.clear.frame(height: 12)
                             ForEach(Array(filteredTracks.enumerated()), id: \.element.identityKey) { index, song in
-                                SongCell(song: song, forceLightText: true) {
+                                // 直接用现成的单层玻璃行（和歌单页同一套 glassRow），外面不再另画胶囊
+                                SongCell(song: song, glassRow: true, forceLightText: true) {
                                     GlassHaptics.tap()
                                     player.play(songs: filteredTracks, startAt: index)
                                 }
-                                .padding(.horizontal, 12)
-                                .background {
-                                    RoundedRectangle(cornerRadius: 18, style: .continuous)
-                                        .fill(Color.white.opacity(0.10))
-                                }
-                                .overlay {
-                                    RoundedRectangle(cornerRadius: 18, style: .continuous)
-                                        .strokeBorder(.white.opacity(0.12), lineWidth: 0.6)
-                                }
-                                .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
                                 .padding(.horizontal, 12)
                                 .padding(.vertical, GlassListSpacing.cardGap / 2)
                             }
@@ -1825,20 +1816,11 @@ struct DailySongsSheet: View {
                             MediaSearchField(text: $searchText)
                             Color.clear.frame(height: 12)
                             ForEach(Array(filteredSongs.enumerated()), id: \.element.identityKey) { index, song in
-                                SongCell(song: song, forceLightText: true) {
+                                // 直接用现成的单层玻璃行（和歌单页同一套 glassRow），外面不再另画胶囊
+                                SongCell(song: song, glassRow: true, forceLightText: true) {
                                     GlassHaptics.tap()
                                     player.play(songs: filteredSongs, startAt: index)
                                 }
-                                .padding(.horizontal, 12)
-                                .background {
-                                    RoundedRectangle(cornerRadius: 18, style: .continuous)
-                                        .fill(Color.white.opacity(0.10))
-                                }
-                                .overlay {
-                                    RoundedRectangle(cornerRadius: 18, style: .continuous)
-                                        .strokeBorder(.white.opacity(0.12), lineWidth: 0.6)
-                                }
-                                .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
                                 .padding(.horizontal, 12)
                                 .padding(.vertical, GlassListSpacing.cardGap / 2)
                             }
@@ -2352,7 +2334,8 @@ private struct HomeUnifiedSearchSheet: View {
                     .padding(.vertical, 8)
 
                     ForEach(Array(results.enumerated()), id: \.element.identityKey) { index, song in
-                        SongCell(song: song) {
+                        // 外层已经有一层 GlassPane 卡片，关掉 SongCell 自带的行玻璃，避免「Apple 简洁」样式下双层
+                        SongCell(song: song, suppressNativeCleanRowGlass: true) {
                             GlassHaptics.tap()
                             player.play(songs: results, startAt: index)
                         }

@@ -52,6 +52,27 @@ final class TransitionTests: XCTestCase {
         XCTAssertEqual(last.outgoing, 0, accuracy: 0.00001)
     }
 
+    func testTabPreviewClampsToVisibleCenters() {
+        for cell in [CGFloat(64), 80, 102] {
+            XCTAssertEqual(TabBarMotion.position(x: -40, cell: cell, count: 4), 0)
+            XCTAssertEqual(TabBarMotion.position(x: 4 * cell + 20, cell: cell, count: 4), 3)
+            for index in 0..<4 {
+                let x = (CGFloat(index) + 0.5) * cell
+                XCTAssertEqual(TabBarMotion.position(x: x, cell: cell, count: 4), CGFloat(index))
+            }
+        }
+        XCTAssertEqual(TabBarMotion.position(x: 30, cell: 0, count: 0), 0)
+    }
+
+    func testTabHighlightReturnsToRestAfterLongAndReverseMoves() {
+        XCTAssertEqual(TabBarMotion.stretch(position: 2, from: 2, to: 2), 0)
+        XCTAssertEqual(TabBarMotion.stretch(position: 0, from: 0, to: 3), 0)
+        XCTAssertEqual(TabBarMotion.stretch(position: 3.1, from: 0, to: 3), 0)
+        XCTAssertEqual(TabBarMotion.stretch(position: 1.5, from: 0, to: 3), 0.34, accuracy: 0.001)
+        XCTAssertEqual(TabBarMotion.stretch(position: 1.5, from: 3, to: 0), 0.34, accuracy: 0.001)
+        XCTAssertEqual(TabBarMotion.stretch(position: 0, from: 3, to: 0), 0)
+    }
+
     func testTrackSwipeRejectsEdgesVerticalDragsAndReversedFlicks() {
         let horizontal = CGSize(width: 85, height: 9)
         let vertical = CGSize(width: -95, height: 125)

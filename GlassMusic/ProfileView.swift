@@ -154,7 +154,6 @@ struct ProfileView: View {
         let _ = theme.accent
         ZStack {
             GlassBackdrop(customColor: theme.backgroundSyncAll ? theme.customBackground : nil)
-            TabBarAppearanceConfigurator()
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 16) {
                     header

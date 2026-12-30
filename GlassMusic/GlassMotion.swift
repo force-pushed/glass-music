@@ -1,5 +1,20 @@
 import SwiftUI
 
+/// 只缩放界面动画的时间轴，不修改手势采样、音频速度和交叉淡化。
+@propertyWrapper
+struct MotionRate: DynamicProperty {
+    static let key = "glass.motion.rate"
+    static let initial = 0.8
+    static let range = 0.3...2.0
+
+    @AppStorage(MotionRate.key) private var stored = MotionRate.initial
+    var wrappedValue: Double { Self.clamp(stored) }
+
+    static func clamp(_ value: Double) -> Double {
+        value.isFinite ? min(range.upperBound, max(range.lowerBound, value)) : initial
+    }
+}
+
 /// 避免对整个 TabView 或整个播放页附加动画。每个过渡只改变自己的图层。
 enum GlassMotion {
     static let tab = Animation.timingCurve(0.18, 0.82, 0.24, 1, duration: 0.36)
@@ -16,6 +31,7 @@ enum GlassMotion {
 /// 控制栏和背景不参与页面替换。封面轻退，歌词从下方短距离进入，返回时沿原路退出。
 struct PlayerPages<Album: View, Lyrics: View>: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @MotionRate private var motionRate
     let showLyrics: Bool
     @ViewBuilder var album: () -> Album
     @ViewBuilder var lyrics: () -> Lyrics
@@ -31,7 +47,7 @@ struct PlayerPages<Album: View, Lyrics: View>: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .animation(reduceMotion ? nil : GlassMotion.panel, value: showLyrics)
+        .animation(reduceMotion ? nil : GlassMotion.panel.speed(motionRate), value: showLyrics)
     }
 }
 
@@ -105,6 +121,7 @@ extension View {
 private struct TabPageEntrance: ViewModifier {
     @Environment(\.tabPageChange) private var change
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @MotionRate private var motionRate
     @State private var presented = 0
 
     func body(content: Content) -> some View {
@@ -113,7 +130,7 @@ private struct TabPageEntrance: ViewModifier {
             .scaleEffect(entering ? 0.982 : 1, anchor: .top)
             .offset(x: entering ? change.offset : 0, y: entering ? 5 : 0)
             .opacity(entering ? 0.82 : 1)
-            .animation(reduceMotion ? nil : GlassMotion.tab, value: presented)
+            .animation(reduceMotion ? nil : GlassMotion.tab.speed(motionRate), value: presented)
             .onAppear { present() }
             .onChange(of: change.sequence) { _ in present() }
     }

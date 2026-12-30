@@ -33,6 +33,7 @@ struct RootView: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @MotionRate private var motionRate
     @ObservedObject private var platformPrefs = PlatformPreferenceStore.shared
     @AppStorage("glass.themeMode") private var themeModeRaw = GlassThemeMode.system.rawValue
     @StateObject private var tabOrderStore = TabOrderStore.shared
@@ -117,7 +118,7 @@ struct RootView: View {
         .tint(Color.glassAmber)
         .onChange(of: selection) { tab in
             if #available(iOS 26, *), let index = tabs.firstIndex(of: tab) {
-                tabFeedback.select(index: index, reduceMotion: reduceMotion)
+                tabFeedback.select(index: index, reduceMotion: reduceMotion, speed: motionRate)
             }
         }
 
@@ -208,7 +209,7 @@ struct RootView: View {
             }
             .frame(width: legacyTabResolvedWidth)
         }
-        .animation(reduceMotion ? nil : GlassMotion.settle, value: player.currentSong != nil)
+        .animation(reduceMotion ? nil : GlassMotion.settle.speed(motionRate), value: player.currentSong != nil)
         .padding(.horizontal, 18)
         .padding(.bottom, 12)
         .offset(x: CGFloat(legacyTabOffsetX), y: CGFloat(legacyTabOffsetY))

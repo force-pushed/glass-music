@@ -257,3 +257,64 @@ struct SettingsToggleRow: View {
         .padding(.vertical, 12)
     }
 }
+
+struct MotionRateSettings: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @AppStorage(MotionRate.key) private var stored = MotionRate.initial
+    @State private var atEnd = false
+
+    private var rate: Double { MotionRate.clamp(stored) }
+    private var label: String { String(format: "%.1f×", rate) }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Label("动画速率", systemImage: "speedometer")
+                    .font(GlassFont.appFont(15, .semibold))
+                Spacer()
+                Text(verbatim: label).monospacedDigit().foregroundStyle(Color.glassAmber)
+            }
+            HStack {
+                Image(systemName: "tortoise").accessibilityHidden(true)
+                Slider(value: Binding(get: { rate }, set: { stored = ($0 * 10).rounded() / 10 }),
+                       in: MotionRate.range, step: 0.1, onEditingChanged: { editing in
+                    if !editing { preview() }
+                })
+                .accessibilityLabel("动画速率")
+                .accessibilityValue(Text(verbatim: label))
+                .accessibilityIdentifier("motion-rate")
+                Image(systemName: "hare").accessibilityHidden(true)
+            }
+            HStack(spacing: 14) {
+                Button("预览动画", action: preview)
+                    .disabled(reduceMotion)
+                Capsule()
+                    .fill(Color.secondary.opacity(0.12))
+                    .frame(height: 8)
+                    .overlay {
+                        GeometryReader { proxy in
+                            Capsule().fill(Color.glassAmber).frame(width: 24, height: 8)
+                                .offset(x: atEnd ? max(0, proxy.size.width - 24) : 0)
+                        }
+                    }
+                    .accessibilityHidden(true)
+                Button("恢复 1×") {
+                    stored = 1
+                    preview()
+                }
+                .accessibilityIdentifier("motion-rate-reset")
+            }
+            .buttonStyle(.plain)
+            .font(GlassFont.appFont(13, .medium))
+            Text(LocalizedStringKey(reduceMotion ? "已开启减弱动态效果，部分动画将跳过。" : "调整页面切换、底栏回弹和播放器动效，音乐播放速度不变。"))
+                .font(GlassFont.appFont(12))
+                .foregroundStyle(Color.glassComment)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private func preview() {
+        guard !reduceMotion else { return }
+        withAnimation(GlassMotion.tab.speed(rate)) { atEnd.toggle() }
+    }
+}

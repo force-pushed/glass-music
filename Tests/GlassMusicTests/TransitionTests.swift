@@ -2,6 +2,14 @@ import XCTest
 @testable import GlassMusic
 
 final class TransitionTests: XCTestCase {
+    func testCustomMotionRateBoundsAndDefault() {
+        XCTAssertEqual(MotionRate.clamp(.nan), 0.8)
+        XCTAssertEqual(MotionRate.clamp(0), 0.3)
+        XCTAssertEqual(MotionRate.clamp(3), 2)
+        XCTAssertEqual(MotionRate.clamp(1), 1)
+        XCTAssertEqual(0.36 / MotionRate.clamp(0.6), 0.6, accuracy: 0.001)
+    }
+
     func testQuietEndingStartsEarlierThanLoudEnding() {
         var energy = TransitionEnergy()
         XCTAssertEqual(energy.overlapSeconds, 1.6)

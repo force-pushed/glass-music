@@ -515,6 +515,7 @@ extension View {
 private struct GlassDetailMiniPlayerModifier: ViewModifier {
     @EnvironmentObject private var player: PlayerManager
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @MotionRate private var motionRate
     @Namespace private var transition
     @State private var showPlayer = false
 
@@ -533,7 +534,7 @@ private struct GlassDetailMiniPlayerModifier: ViewModifier {
                     .transition(reduceMotion ? .identity : .offset(y: 16).combined(with: .opacity))
                 }
             }
-            .animation(reduceMotion ? nil : GlassMotion.settle, value: player.currentSong != nil)
+            .animation(reduceMotion ? nil : GlassMotion.settle.speed(motionRate), value: player.currentSong != nil)
             .fullScreenCover(isPresented: $showPlayer) {
                 GlassNowPlayingPresentation(isPresented: $showPlayer, namespace: transition)
             }
@@ -1168,6 +1169,7 @@ struct ProgressLine: View {
 
 struct SectionEntrance: ViewModifier {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @MotionRate private var motionRate
     @State private var appeared = false
     var delay: Double = 0
 
@@ -1177,7 +1179,7 @@ struct SectionEntrance: ViewModifier {
             .offset(y: appeared || reduceMotion ? 0 : 10)
             .onAppear {
                 guard !appeared else { return }
-                withAnimation(reduceMotion ? nil : GlassMotion.tab.delay(delay * 0.5)) {
+                withAnimation(reduceMotion ? nil : GlassMotion.tab.speed(motionRate).delay(delay * 0.5)) {
                     appeared = true
                 }
             }

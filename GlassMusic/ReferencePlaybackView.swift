@@ -18,6 +18,7 @@ struct ReferencePlaybackView: View {
     @EnvironmentObject private var player: PlayerManager
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @MotionRate private var motionRate
     @ObservedObject private var localLibrary = LocalLibraryStore.shared
     @ObservedObject private var appleLayout = AppleMusicLayoutStore.shared
 
@@ -135,7 +136,7 @@ struct ReferencePlaybackView: View {
             .accessibilityIdentifier("player-artwork")
             .scaleEffect(reduceMotion || player.isPlaying ? 1 : 0.965)
             .modifier(AppleMusicLayoutTransform(entry: layoutEntry(.cover)))
-            .animation(reduceMotion ? nil : GlassMotion.settle, value: player.isPlaying)
+            .animation(reduceMotion ? nil : GlassMotion.settle.speed(motionRate), value: player.isPlaying)
 
             if showLyricPreview {
             VStack(spacing: 5) {

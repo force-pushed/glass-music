@@ -29,6 +29,7 @@ struct FloatingTabBar: View {
     @Environment(\.layoutDirection) private var layoutDirection
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @MotionRate private var motionRate
     @GestureState(resetTransaction: Transaction(animation: GlassMotion.settle)) private var dragX: CGFloat? = nil
     @State private var departure: CGFloat = 0
 
@@ -46,7 +47,7 @@ struct FloatingTabBar: View {
                              departure: departure, destination: selected,
                              dragging: finger != nil, cell: cell, tint: tint, reduceMotion: reduceMotion)
                     .allowsHitTesting(false)
-                    .animation(reduceMotion || finger != nil ? nil : GlassMotion.settle, value: selection)
+                    .animation(reduceMotion || finger != nil ? nil : GlassMotion.settle.speed(motionRate), value: selection)
                 HStack(spacing: 0) {
                     ForEach(Array(tabs.enumerated()), id: \.element) { index, tab in
                         item(tab, active: index == active, proximity: max(0, 1 - abs(focus - CGFloat(index))))
@@ -68,7 +69,7 @@ struct FloatingTabBar: View {
                             }
                     }
                 }
-                .animation(reduceMotion || finger != nil ? nil : GlassMotion.settle, value: selection)
+                .animation(reduceMotion || finger != nil ? nil : GlassMotion.settle.speed(motionRate), value: selection)
             }
             .contentShape(Rectangle())
             .highPriorityGesture(drag(cell: cell))

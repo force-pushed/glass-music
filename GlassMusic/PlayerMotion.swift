@@ -26,6 +26,7 @@ enum TrackSwipe {
 struct PlayerTrackSwipe: ViewModifier {
     @EnvironmentObject private var player: PlayerManager
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @MotionRate private var motionRate
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage("glass.swipeSwitchSong") private var swipeEnabled = true
     let enabled: Bool
@@ -61,7 +62,7 @@ struct PlayerTrackSwipe: ViewModifier {
                 .id(trackID)
                 .transition(enabled && !reduceMotion ? transition : .identity)
         }
-        .animation(enabled && !reduceMotion ? GlassMotion.track : nil, value: trackID)
+        .animation(enabled && !reduceMotion ? GlassMotion.track.speed(motionRate) : nil, value: trackID)
         .highPriorityGesture(swipe(width: width), including: canDrag ? .all : .subviews)
         .onChange(of: dragging) { onDragChanged?($0) }
         .onChange(of: trackID) { id in
@@ -114,6 +115,7 @@ extension View {
 /// 两个页面只给出实际布局后的封面位置。始终以大图尺寸加载，缩放过程中不切换缓存尺寸。
 struct PlayerArtwork<Artwork: View>: ViewModifier {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @MotionRate private var motionRate
     let showLyrics: Bool
     let size: CGFloat
     @ViewBuilder var artwork: () -> Artwork
@@ -126,7 +128,7 @@ struct PlayerArtwork<Artwork: View>: ViewModifier {
                     artwork()
                         .scaleEffect(rect.width / size)
                         .position(x: rect.midX, y: rect.midY)
-                        .animation(reduceMotion ? nil : GlassMotion.panel, value: showLyrics)
+                        .animation(reduceMotion ? nil : GlassMotion.panel.speed(motionRate), value: showLyrics)
                 }
             }
             .accessibilityHidden(true)

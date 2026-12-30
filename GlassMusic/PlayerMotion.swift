@@ -38,7 +38,7 @@ struct PlayerTrackSwipe: ViewModifier {
         var x: CGFloat = 0
     }
 
-    @GestureState(resetTransaction: Transaction(animation: GlassMotion.settle)) private var drag: Drag? = nil
+    @GestureState private var drag: Drag? = nil
     @State private var arrival: (id: String, x: CGFloat)?
 
     private var trackID: String? { player.currentSong?.identityKey }
@@ -59,6 +59,8 @@ struct PlayerTrackSwipe: ViewModifier {
                 .scaleEffect(1 - progress * 0.055)
                 .opacity(1 - Double(progress) * 0.24)
                 .offset(x: x)
+                // 跟手时不插值，仅在松手或取消后按设置速率回弹。
+                .animation(dragging || reduceMotion ? nil : GlassMotion.settle.speed(motionRate), value: dragging)
                 .id(trackID)
                 .transition(enabled && !reduceMotion ? transition : .identity)
         }
@@ -72,7 +74,8 @@ struct PlayerTrackSwipe: ViewModifier {
 
     private func swipe(width: CGFloat) -> some Gesture {
         DragGesture(minimumDistance: 14, coordinateSpace: .global)
-            .updating($drag) { value, state, _ in
+            .updating($drag) { value, state, transaction in
+                transaction.animation = nil
                 if state == nil {
                     state = Drag(origin: trackID, horizontal: TrackSwipe.startsHorizontally(
                         at: value.startLocation.x, width: width, translation: value.translation

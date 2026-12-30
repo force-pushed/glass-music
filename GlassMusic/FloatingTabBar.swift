@@ -30,7 +30,7 @@ struct FloatingTabBar: View {
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @MotionRate private var motionRate
-    @GestureState(resetTransaction: Transaction(animation: GlassMotion.settle)) private var dragX: CGFloat? = nil
+    @GestureState private var dragX: CGFloat? = nil
     @State private var departure: CGFloat = 0
 
     var body: some View {
@@ -41,13 +41,15 @@ struct FloatingTabBar: View {
             let finger = dragX.map { TabBarMotion.position(x: $0, cell: cell, count: tabs.count) }
             let focus = finger ?? selected
             let active = Int(focus.rounded())
+            let settle: Animation? = reduceMotion || finger != nil ? nil : GlassMotion.settle.speed(motionRate)
 
             ZStack {
                 TabHighlight(position: reduceMotion ? CGFloat(active) : focus,
                              departure: departure, destination: selected,
                              dragging: finger != nil, cell: cell, tint: tint, reduceMotion: reduceMotion)
                     .allowsHitTesting(false)
-                    .animation(reduceMotion || finger != nil ? nil : GlassMotion.settle.speed(motionRate), value: selection)
+                    .animation(settle, value: selection)
+                    .animation(settle, value: finger != nil)
                 HStack(spacing: 0) {
                     ForEach(Array(tabs.enumerated()), id: \.element) { index, tab in
                         item(tab, active: index == active, proximity: max(0, 1 - abs(focus - CGFloat(index))))
@@ -69,7 +71,8 @@ struct FloatingTabBar: View {
                             }
                     }
                 }
-                .animation(reduceMotion || finger != nil ? nil : GlassMotion.settle.speed(motionRate), value: selection)
+                .animation(settle, value: selection)
+                .animation(settle, value: finger != nil)
             }
             .contentShape(Rectangle())
             .highPriorityGesture(drag(cell: cell))

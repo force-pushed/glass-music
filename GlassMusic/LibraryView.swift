@@ -153,30 +153,37 @@ struct LibraryView: View {
                 VStack(spacing: 0) {
                 WaveRefreshHeader(state: libraryRefreshState)
                 LazyVStack(alignment: .leading, spacing: isNativeClean ? 30 : 24) {
-                    if isNativeClean {
-                        appleHeader
-                    } else {
-                        header
-                    }
-                    if !hidePlatformPicker {
-                        providerPicker
-                    }
-                    // 板块按用户自定义顺序渲染（可拖拽排序）
-                    ForEach(libraryOrder, id: \.self) { key in
-                        switch key {
-                        case "本地音乐库":
-                            LocalMusicSection()
-                        case "我的歌单":
-                            switch source {
-                            case .netease: playlistsSection
-                            case .qq: qqSection
-                            case .kugou: kugouSection
-                            }
-                        case "最近播放":
-                            historySection
-                        default:
-                            EmptyView()
+                    Group {
+                        if isNativeClean {
+                            appleHeader
+                        } else {
+                            header
                         }
+                    }
+                    .tabComponentEntrance(0)
+                    if !hidePlatformPicker {
+                        providerPicker.tabComponentEntrance(1)
+                    }
+                    let contentOrder = hidePlatformPicker ? 1 : 2
+                    // 板块按用户自定义顺序错峰，不重建歌单行。
+                    ForEach(Array(libraryOrder.enumerated()), id: \.element) { index, key in
+                        Group {
+                            switch key {
+                            case "本地音乐库":
+                                LocalMusicSection()
+                            case "我的歌单":
+                                switch source {
+                                case .netease: playlistsSection
+                                case .qq: qqSection
+                                case .kugou: kugouSection
+                                }
+                            case "最近播放":
+                                historySection
+                            default:
+                                EmptyView()
+                            }
+                        }
+                        .tabComponentEntrance(contentOrder + index)
                     }
                 }
                 .padding(.horizontal, isNativeClean ? 24 : 16)
@@ -188,7 +195,6 @@ struct LibraryView: View {
                 }
             }
             .glassScrollIndicatorsHidden()
-            .tabPageEntrance()
             .simultaneousGesture(
                 DragGesture(minimumDistance: 6)
                     .onChanged { _ in

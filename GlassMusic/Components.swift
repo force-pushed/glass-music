@@ -1169,6 +1169,7 @@ struct ProgressLine: View {
 
 struct SectionEntrance: ViewModifier {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.tabPageChange) private var tabChange
     @MotionRate private var motionRate
     @State private var appeared = false
     var delay: Double = 0
@@ -1179,8 +1180,13 @@ struct SectionEntrance: ViewModifier {
             .offset(y: appeared || reduceMotion ? 0 : 10)
             .onAppear {
                 guard !appeared else { return }
-                withAnimation(reduceMotion ? nil : GlassMotion.tab.speed(motionRate).delay(delay * 0.5)) {
+                // 标签切换时由外层板块错峰负责；避免首次加载再叠一层竖向位移。
+                if tabChange.isFresh(at: ProcessInfo.processInfo.systemUptime) {
                     appeared = true
+                } else {
+                    withAnimation(reduceMotion ? nil : GlassMotion.tab.speed(motionRate).delay(delay * 0.5 / motionRate)) {
+                        appeared = true
+                    }
                 }
             }
     }

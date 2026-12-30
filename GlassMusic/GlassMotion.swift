@@ -1,4 +1,5 @@
 import SwiftUI
+import Foundation
 
 /// 只缩放界面动画的时间轴，不修改手势采样、音频速度和交叉淡化。
 @propertyWrapper
@@ -91,12 +92,21 @@ private struct GlassZoomDestination: ViewModifier {
 struct TabPageChange: Equatable {
     var sequence = 0
     var offset: CGFloat = 0
+    var startedAt: TimeInterval = 0
 
-    mutating func move(from: RootTab, to: RootTab, tabs: [RootTab], rightToLeft: Bool) {
+    mutating func move(from: RootTab, to: RootTab, tabs: [RootTab], rightToLeft: Bool,
+                       now: TimeInterval = ProcessInfo.processInfo.systemUptime) {
         guard let start = tabs.firstIndex(of: from), let end = tabs.firstIndex(of: to), start != end else { return }
         sequence &+= 1
+        startedAt = now
         let distance = min(46, 28 + CGFloat(abs(end - start) - 1) * 9)
         offset = (end > start) != rightToLeft ? distance : -distance
+    }
+
+    /// 懒加载、返回导航页和切换后才出现的数据不应再播放旧的标签动效。
+    func isFresh(at now: TimeInterval) -> Bool {
+        let elapsed = now - startedAt
+        return sequence != 0 && elapsed >= 0 && elapsed <= TabPageStagger.mountGrace
     }
 }
 
@@ -111,32 +121,82 @@ extension EnvironmentValues {
     }
 }
 
-extension View {
-    func tabPageEntrance() -> some View {
-        modifier(TabPageEntrance())
+/// 按部件顺序错峰，而不是让整个页面（含滚动容器）一起位移。
+enum TabPageStagger {
+    static let interval: TimeInterval = 0.055
+    static let maximumOrder = 5
+    static let mountGrace: TimeInterval = 0.20
+    private static let minimumWait: TimeInterval = 0.016
+
+    static func delay(order: Int, rate: Double) -> TimeInterval {
+        Double(min(max(0, order), maximumOrder)) * interval / MotionRate.clamp(rate)
+    }
+
+    /// 与同一选页时刻对齐；避免较晚创建的部件重新从自己的计时器开始。
+    static func wait(order: Int, rate: Double, elapsed: TimeInterval) -> TimeInterval {
+        max(minimumWait, delay(order: order, rate: rate) - max(0, elapsed))
     }
 }
 
-/// 只移动壁纸上方的页面内容，滚动容器与导航栈保留原有身份。
-private struct TabPageEntrance: ViewModifier {
+extension View {
+    func tabComponentEntrance(_ order: Int) -> some View {
+        modifier(TabComponentEntrance(order: order))
+    }
+}
+
+/// 只给实际布局中的板块一条短程位移。任务随标签序号取消，不改变视图身份。
+private struct TabComponentEntrance: ViewModifier {
     @Environment(\.tabPageChange) private var change
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @MotionRate private var motionRate
     @State private var presented = 0
+    @State private var pending = 0
+    let order: Int
+
+    private struct TaskKey: Equatable {
+        let sequence: Int
+        let reduceMotion: Bool
+    }
 
     func body(content: Content) -> some View {
         let entering = !reduceMotion && change.sequence != 0 && change.sequence != presented
+            && (pending == change.sequence || change.isFresh(at: ProcessInfo.processInfo.systemUptime))
         content
-            .scaleEffect(entering ? 0.982 : 1, anchor: .top)
-            .offset(x: entering ? change.offset : 0, y: entering ? 5 : 0)
-            .opacity(entering ? 0.82 : 1)
-            .animation(reduceMotion ? nil : GlassMotion.tab.speed(motionRate), value: presented)
-            .onAppear { present() }
-            .onChange(of: change.sequence) { _ in present() }
+            .offset(x: entering ? change.offset : 0, y: entering ? 4 : 0)
+            .opacity(entering ? 0.56 : 1)
+            // 新选页要直接到起点，不能把上一轮的尾段动画带进来。
+            .animation(nil, value: change.sequence)
+            .animation(nil, value: reduceMotion)
+            .task(id: TaskKey(sequence: change.sequence, reduceMotion: reduceMotion)) { await present() }
+            .onDisappear {
+                pending = 0
+                presented = change.sequence
+            }
     }
 
-    private func present() {
-        guard change.sequence != 0, change.sequence != presented else { return }
-        presented = change.sequence
+    @MainActor
+    private func present() async {
+        let event = change
+        let now = ProcessInfo.processInfo.systemUptime
+        guard !Task.isCancelled else { return }
+        guard !reduceMotion, event.sequence != presented, event.isFresh(at: now) else {
+            pending = 0
+            presented = event.sequence
+            return
+        }
+
+        pending = event.sequence
+        let rate = motionRate
+        let wait = TabPageStagger.wait(order: order, rate: rate, elapsed: now - event.startedAt)
+        do {
+            try await Task.sleep(nanoseconds: UInt64(wait * 1_000_000_000))
+        } catch {
+            return
+        }
+        guard !Task.isCancelled else { return }
+        withAnimation(GlassMotion.tab.speed(rate)) {
+            presented = event.sequence
+            pending = 0
+        }
     }
 }

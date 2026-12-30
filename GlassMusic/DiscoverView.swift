@@ -125,34 +125,39 @@ struct DiscoverView: View {
                     VStack(spacing: 0) {
                     WaveRefreshHeader(state: homeRefreshState)
                     VStack(alignment: .leading, spacing: isNativeClean ? 34 : 26) {
-                        header
+                        header.tabComponentEntrance(0)
                         if !hidePlatformPicker {
-                            providerPicker
+                            providerPicker.tabComponentEntrance(1)
                         }
+                        let contentOrder = hidePlatformPicker ? 1 : 2
                         if let errorMessage {
                             ErrorStateView(message: errorMessage) {
                                 Task { await load(force: true) }
                             }
+                            .tabComponentEntrance(contentOrder)
                         } else if loading {
                             LoadingStateView()
+                                .tabComponentEntrance(contentOrder)
                         } else {
-                            // 板块按用户自定义顺序渲染（可拖拽排序）
-                            ForEach(homeOrder.filter { availableSections.contains($0) }, id: \.self) { key in
+                            // 仅对实际显示的板块错峰，层级与用户自定义顺序一致。
+                            let visibleSections = homeOrder.filter { key in
                                 switch key {
-                                case "每日推荐":
-                                    if source == .netease || !dailySongs.isEmpty {
-                                        dailySection
-                                            .sectionEntrance(delay: 0)
-                                    }
-                                case "排行榜":
-                                    if hasRankData { topListsSection.sectionEntrance(delay: 0.08) }
-                                case "歌单广场":
-                                    if source == .qq || !personalized.isEmpty {
-                                        personalizedSection.sectionEntrance(delay: 0.16)
-                                    }
-                                default:
-                                    EmptyView()
+                                case "每日推荐": return source == .netease || !dailySongs.isEmpty
+                                case "排行榜": return hasRankData
+                                case "歌单广场": return source == .qq || !personalized.isEmpty
+                                default: return false
                                 }
+                            }
+                            ForEach(Array(visibleSections.enumerated()), id: \.element) { index, key in
+                                Group {
+                                    switch key {
+                                    case "每日推荐": dailySection.sectionEntrance(delay: 0)
+                                    case "排行榜": topListsSection.sectionEntrance(delay: 0.08)
+                                    case "歌单广场": personalizedSection.sectionEntrance(delay: 0.16)
+                                    default: EmptyView()
+                                    }
+                                }
+                                .tabComponentEntrance(contentOrder + index)
                             }
                         }
                     }
@@ -167,7 +172,6 @@ struct DiscoverView: View {
                 }
             }
             .glassScrollIndicatorsHidden()
-            .tabPageEntrance()
             .simultaneousGesture(
                 DragGesture(minimumDistance: 6)
                     .onChanged { _ in

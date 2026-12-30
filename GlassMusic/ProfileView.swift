@@ -156,11 +156,11 @@ struct ProfileView: View {
             GlassBackdrop(customColor: theme.backgroundSyncAll ? theme.customBackground : nil)
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 16) {
-                    header
-                    profileCard
+                    header.tabComponentEntrance(0)
+                    profileCard.tabComponentEntrance(1)
                     quickEntriesGrid
-                    profileVersionFooter
-                    profileFooterNote
+                    profileVersionFooter.tabComponentEntrance(6)
+                    profileFooterNote.tabComponentEntrance(7)
                 }
                 .padding(.horizontal, 16)
                 .padding(.top, 8)
@@ -169,7 +169,6 @@ struct ProfileView: View {
                 .frame(maxWidth: .infinity)
             }
             .glassScrollIndicatorsHidden()
-            .tabPageEntrance()
         }
         .task {
             guard !didRefreshProfileAccount else { return }
@@ -445,6 +444,7 @@ struct ProfileView: View {
                 subtitle: favoritesCount > 0 ? "\(favoritesCount) 首" : "还没有收藏",
                 identifier: "profile-entry-favorites"
             ) { showFavoritesSheet = true }
+            .tabComponentEntrance(2)
 
             quickEntryCard(
                 slot: .history,
@@ -452,6 +452,7 @@ struct ProfileView: View {
                 subtitle: player.history.isEmpty ? "暂无记录" : "\(player.history.count) 首",
                 identifier: "profile-entry-history"
             ) { showHistory = true }
+            .tabComponentEntrance(3)
 
             quickEntryCard(
                 slot: .font,
@@ -460,6 +461,7 @@ struct ProfileView: View {
                 identifier: "profile-entry-font"
             ) { showCustomFontSheet = true }
             .glassZoomSource(.fonts, in: profileTransition)
+            .tabComponentEntrance(4)
 
             quickEntryCard(
                 slot: .profile,
@@ -470,6 +472,7 @@ struct ProfileView: View {
                 GlassHaptics.tap()
                 showAccountHub = true
             }
+            .tabComponentEntrance(5)
         }
     }
 

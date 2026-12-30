@@ -42,6 +42,28 @@ final class DemoFlowTests: XCTestCase {
         XCTAssertFalse(app.buttons["player-close"].firstMatch.exists)
     }
 
+    func testTabSwitchesLeaveProfileComponentsReachable() throws {
+        let app = XCUIApplication()
+        UITestSupport.launchDemo(app)
+        for tab in ["搜索", "音乐库", "我的"] {
+            let button = app.tabBars.buttons[tab].firstMatch
+            XCTAssertTrue(button.waitForExistence(timeout: 15))
+            button.tap()
+        }
+
+        let settings = app.buttons["profile-settings-button"].firstMatch
+        let favorites = app.buttons["profile-entry-favorites"].firstMatch
+        let history = app.buttons["profile-entry-history"].firstMatch
+        XCTAssertTrue(settings.waitForExistence(timeout: 8))
+        XCTAssertTrue(favorites.waitForExistence(timeout: 8))
+        XCTAssertTrue(history.waitForExistence(timeout: 8))
+        XCTAssertTrue(settings.isHittable)
+
+        app.tabBars.buttons["我的"].firstMatch.tap()
+        XCTAssertTrue(settings.isHittable, "重复点击选中的标签不应破坏部件交互")
+        UITestSupport.snapshot(app, name: "demo-staggered-profile", test: self)
+    }
+
     func testAnimationRateCanBeChangedAndReset() throws {
         let app = XCUIApplication()
         UITestSupport.launchDemo(app)

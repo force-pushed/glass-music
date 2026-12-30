@@ -138,16 +138,17 @@ struct SearchView: View {
                     .padding(.horizontal, 20)
                     .padding(.top, 8)
                     .padding(.bottom, 10)
+                    .tabComponentEntrance(0)
 
                 searchField
                     .padding(.horizontal, 20)
                     .padding(.bottom, 10)
+                    .tabComponentEntrance(1)
 
                 contentArea
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            .tabPageEntrance()
         }
         .task(id: provider) {
             guard hotLoadedProvider != provider else { return }
@@ -338,7 +339,7 @@ struct SearchView: View {
             hotSection
         } else {
             VStack(spacing: 0) {
-                typeTabs
+                typeTabs.tabComponentEntrance(2)
                 resultsArea
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -522,6 +523,7 @@ struct SearchView: View {
                     historyStore.record(word)
                     Task { await startSearch(word) }
                 }
+                .tabComponentEntrance(2)
 
                 // 热搜榜：一张玻璃卡，标题在卡片内，两栏排列（左 1..n/2，右 n/2+1..n）
                 VStack(alignment: .leading, spacing: 4) {
@@ -554,9 +556,10 @@ struct SearchView: View {
                         .background { GlassPane(shape: RoundedRectangle(cornerRadius: 20, style: .continuous)) }
                     }
                 }
+                .tabComponentEntrance(3)
 
                 if !hotPlaylists.isEmpty {
-                    hotPlaylistGrid
+                    hotPlaylistGrid.tabComponentEntrance(4)
                 }
                 Spacer().frame(height: 130)
             }
@@ -689,13 +692,17 @@ struct SearchView: View {
             let pluginSongs = pluginResults.flatMap(\.songs)
             if let errorMessage, songResults.isEmpty, pluginSongs.isEmpty {
                 ErrorStateView(message: errorMessage) { submitSearch() }
+                    .tabComponentEntrance(3)
             } else if searching && songResults.isEmpty && pluginSongs.isEmpty && !pluginSearching {
                 LoadingStateView()
+                    .tabComponentEntrance(3)
             } else if songResults.isEmpty && pluginSongs.isEmpty {
                 if pluginSearching {
                     LoadingStateView()
+                        .tabComponentEntrance(3)
                 } else {
                     EmptyStateView(icon: "music.note", text: "\(provider.rawValue)未找到相关歌曲")
+                        .tabComponentEntrance(3)
                 }
             } else {
                 ScrollView {
@@ -743,6 +750,7 @@ struct SearchView: View {
                     .padding(.horizontal, 20)
                     .padding(.top, 4)
                     .padding(.bottom, 180)
+                    .tabComponentEntrance(3)
                 }
                 .glassScrollIndicatorsHidden()
                 .simultaneousGesture(
@@ -826,10 +834,13 @@ struct SearchView: View {
         Group {
             if let errorMessage, artistResults.isEmpty {
                 ErrorStateView(message: errorMessage) { submitSearch() }
+                    .tabComponentEntrance(3)
             } else if searching && artistResults.isEmpty {
                 LoadingStateView()
+                    .tabComponentEntrance(3)
             } else if artistResults.isEmpty {
                 EmptyStateView(icon: "person.crop.circle", text: "\(provider.rawValue)未找到相关歌手")
+                    .tabComponentEntrance(3)
             } else {
                 ScrollView {
                     LazyVStack(spacing: 8) {
@@ -880,6 +891,7 @@ struct SearchView: View {
                     .padding(.horizontal, 20)
                     .padding(.top, 4)
                     .padding(.bottom, 180)
+                    .tabComponentEntrance(3)
                 }
                 .glassScrollIndicatorsHidden()
                 .simultaneousGesture(
@@ -908,10 +920,13 @@ struct SearchView: View {
         Group {
             if let errorMessage, albumResults.isEmpty {
                 ErrorStateView(message: errorMessage) { submitSearch() }
+                    .tabComponentEntrance(3)
             } else if searching && albumResults.isEmpty {
                 LoadingStateView()
+                    .tabComponentEntrance(3)
             } else if albumResults.isEmpty {
                 EmptyStateView(icon: "square.stack", text: "\(provider.rawValue)未找到相关专辑")
+                    .tabComponentEntrance(3)
             } else {
                 ScrollView {
                     LazyVStack(spacing: 8) {
@@ -963,6 +978,7 @@ struct SearchView: View {
                     .padding(.horizontal, 20)
                     .padding(.top, 4)
                     .padding(.bottom, 180)
+                    .tabComponentEntrance(3)
                 }
                 .glassScrollIndicatorsHidden()
                 .simultaneousGesture(

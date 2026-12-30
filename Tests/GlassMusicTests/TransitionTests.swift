@@ -75,6 +75,42 @@ final class TransitionTests: XCTestCase {
         XCTAssertEqual(change.sequence, 3)
     }
 
+    func testTabComponentsStaggerByOrderAndMotionRate() {
+        XCTAssertEqual(TabPageStagger.delay(order: -1, rate: 1), 0)
+        XCTAssertEqual(TabPageStagger.delay(order: 0, rate: 1), 0)
+        XCTAssertEqual(TabPageStagger.delay(order: 1, rate: 1), 0.055, accuracy: 0.0001)
+        XCTAssertEqual(TabPageStagger.delay(order: 3, rate: 1), 0.165, accuracy: 0.0001)
+        XCTAssertEqual(TabPageStagger.delay(order: 3, rate: 2), 0.0825, accuracy: 0.0001)
+        XCTAssertEqual(TabPageStagger.delay(order: 3, rate: 0.3), 0.55, accuracy: 0.0001)
+        XCTAssertEqual(TabPageStagger.delay(order: 999, rate: 1),
+                       TabPageStagger.delay(order: 5, rate: 1))
+        XCTAssertEqual(TabPageStagger.delay(order: 3, rate: .nan),
+                       TabPageStagger.delay(order: 3, rate: MotionRate.initial))
+        // 已耗时部分从错峰延迟中扣除，而不是各板块单独从零开始。
+        XCTAssertEqual(TabPageStagger.wait(order: 3, rate: 1, elapsed: 0.05), 0.115, accuracy: 0.0001)
+        XCTAssertEqual(TabPageStagger.wait(order: 0, rate: 1, elapsed: 1), 0.016, accuracy: 0.0001)
+    }
+
+    func testTabEntranceExpiresAndReselectionDoesNotRestart() {
+        let tabs: [RootTab] = [.discover, .search, .library, .profile]
+        var change = TabPageChange()
+        XCTAssertFalse(change.isFresh(at: 0))
+
+        change.move(from: .discover, to: .search, tabs: tabs, rightToLeft: false, now: 100)
+        XCTAssertTrue(change.isFresh(at: 100.01))
+        XCTAssertFalse(change.isFresh(at: 100.21), "晚创建的板块不重播旧动效")
+        let original = change
+        change.move(from: .search, to: .search, tabs: tabs, rightToLeft: false, now: 100.10)
+        XCTAssertEqual(change, original, "重复选中不重置错峰时钟")
+
+        change.move(from: .search, to: .profile, tabs: tabs, rightToLeft: true, now: 100.15)
+        XCTAssertEqual(change.sequence, original.sequence + 1)
+        XCTAssertEqual(change.offset, -37)
+        XCTAssertEqual(change.startedAt, 100.15, accuracy: 0.0001)
+        XCTAssertTrue(change.isFresh(at: 100.25), "快速切换启动独立的新序列")
+        XCTAssertFalse(original.isFresh(at: 100.25))
+    }
+
     func testTabPreviewClampsToVisibleCenters() {
         for cell in [CGFloat(64), 80, 102] {
             XCTAssertEqual(TabBarMotion.position(x: -40, cell: cell, count: 4), 0)

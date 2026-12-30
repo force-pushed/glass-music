@@ -42,6 +42,45 @@ final class DemoFlowTests: XCTestCase {
         XCTAssertFalse(app.buttons["player-close"].firstMatch.exists)
     }
 
+    func testAnimationRateCanBeChangedAndReset() throws {
+        let app = XCUIApplication()
+        UITestSupport.launchDemo(app)
+        let profile = app.tabBars.buttons["我的"].firstMatch
+        XCTAssertTrue(profile.waitForExistence(timeout: 15))
+        profile.tap()
+        let settings = app.buttons["profile-settings-button"].firstMatch
+
+        func openRateSettings() -> XCUIElement {
+            XCTAssertTrue(settings.waitForExistence(timeout: 8))
+            settings.tap()
+            let search = app.textFields["settings-search"].firstMatch
+            XCTAssertTrue(search.waitForExistence(timeout: 8))
+            search.tap()
+            search.typeText("animation speed")
+            let slider = app.sliders["motion-rate"].firstMatch
+            XCTAssertTrue(slider.waitForExistence(timeout: 8))
+            return slider
+        }
+
+        let slider = openRateSettings()
+        let reset = app.buttons["motion-rate-reset"].firstMatch
+        XCTAssertTrue(reset.waitForExistence(timeout: 5))
+        reset.tap()
+        XCTAssertTrue(app.staticTexts["1.0×"].firstMatch.waitForExistence(timeout: 5))
+        // Slider 的无障碍值是带倍率的文本而非百分比，直接模拟用户拖到最右端。
+        let thumb = slider.coordinate(withNormalizedOffset: CGVector(dx: 0.41, dy: 0.5))
+        let maximum = slider.coordinate(withNormalizedOffset: CGVector(dx: 0.99, dy: 0.5))
+        thumb.press(forDuration: 0.1, thenDragTo: maximum)
+        XCTAssertTrue(app.staticTexts["2.0×"].firstMatch.waitForExistence(timeout: 5))
+        UITestSupport.snapshot(app, name: "demo-animation-rate", test: self)
+        app.buttons["settings-back"].firstMatch.tap()
+
+        _ = openRateSettings()
+        XCTAssertTrue(app.staticTexts["2.0×"].firstMatch.waitForExistence(timeout: 5), "重新进入设置时应保留动画倍率")
+        reset.tap()
+        XCTAssertTrue(app.staticTexts["1.0×"].firstMatch.waitForExistence(timeout: 5))
+    }
+
     func testSearchAndToggleSmartTransition() throws {
         let app = XCUIApplication()
         UITestSupport.launchDemo(app)

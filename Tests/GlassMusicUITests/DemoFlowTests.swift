@@ -23,28 +23,23 @@ final class DemoFlowTests: XCTestCase {
         XCTAssertTrue(song.waitForExistence(timeout: 15), "歌单里没有演示歌曲行")
         song.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
 
-        let miniPlayer = UITestSupport.element(app, "mini-player")
-        XCTAssertTrue(miniPlayer.waitForExistence(timeout: 20), "点歌后没有出现迷你播放器")
-        UITestSupport.snapshot(app, name: "demo-library-playing", test: self)
-
-        // iOS 26 的底部配件迷你播放器在 XCUITest 中偶发报告零尺寸 accessibility frame，
-        // isHittable / tap() 都会失败；直接点击底栏配件所在位置更稳定。
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.86)).tap()
-        let title = app.staticTexts["晨光"].firstMatch
-        XCTAssertTrue(title.waitForExistence(timeout: 15), "播放页没有显示歌曲标题")
-        sleep(2)
+        let opened = UITestSupport.openDemoPlayer(app, waitingFor: "player-close", test: self,
+                                                  librarySnapshot: "demo-library-playing")
         UITestSupport.snapshot(app, name: "demo-player", test: self)
+        XCTAssertTrue(opened, "未能从迷你播放器进入全屏播放页")
 
         let cover = app.buttons["player-artwork"].firstMatch
         let smallCover = app.buttons["lyrics-artwork"].firstMatch
         if smallCover.exists { smallCover.tap() }
-        XCTAssertTrue(cover.waitForExistence(timeout: 5))
+        XCTAssertTrue(cover.waitForExistence(timeout: 12))
         cover.tap()
-        XCTAssertTrue(smallCover.waitForExistence(timeout: 5))
+        XCTAssertTrue(smallCover.waitForExistence(timeout: 12))
+        UITestSupport.snapshot(app, name: "demo-lyrics", test: self)
         smallCover.tap()
-        XCTAssertTrue(cover.waitForExistence(timeout: 5))
+        XCTAssertTrue(cover.waitForExistence(timeout: 12))
         app.buttons["player-close"].firstMatch.tap()
-        XCTAssertTrue(miniPlayer.waitForExistence(timeout: 5))
+        XCTAssertTrue(UITestSupport.element(app, "mini-player").waitForExistence(timeout: 12))
+        XCTAssertFalse(app.buttons["player-close"].firstMatch.exists)
     }
 
     func testSearchAndToggleSmartTransition() throws {
@@ -62,6 +57,7 @@ final class DemoFlowTests: XCTestCase {
         search.typeText("crossfade")
         let toggle = app.switches["smart-transition"].firstMatch
         XCTAssertTrue(toggle.waitForExistence(timeout: 5))
+        UITestSupport.snapshot(app, name: "demo-smart-transition", test: self)
         let original = try XCTUnwrap(toggle.value as? String)
         toggle.tap()
         XCTAssertNotEqual(toggle.value as? String, original)

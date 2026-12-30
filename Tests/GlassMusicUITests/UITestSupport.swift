@@ -31,6 +31,27 @@ enum UITestSupport {
         }
     }
 
+    /// 从本地歌单点歌后，半屏歌单仍盖着底栏。先收起面板，再通过全屏独有的控件确认打开成功。
+    static func openDemoPlayer(_ app: XCUIApplication, waitingFor identifier: String,
+                               test: XCTestCase, librarySnapshot: String? = nil) -> Bool {
+        let done = app.buttons["完成"].firstMatch
+        guard done.waitForExistence(timeout: 8) else { return false }
+        done.tap()
+        let mini = element(app, "mini-player")
+        guard mini.waitForExistence(timeout: 20) else { return false }
+        if let librarySnapshot {
+            snapshot(app, name: librarySnapshot, test: test)
+        }
+        let destination = element(app, identifier)
+        if mini.isHittable, !mini.frame.isEmpty, app.frame.contains(mini.frame) {
+            mini.coordinate(withNormalizedOffset: CGVector(dx: 0.32, dy: 0.5)).tap()
+            if destination.waitForExistence(timeout: 10) { return true }
+        }
+        // iOS 26+ 的 tab accessory 在 XCUITest 里可能上报零尺寸。避开右侧播放、下一首按钮。
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.35, dy: 0.86)).tap()
+        return destination.waitForExistence(timeout: 12)
+    }
+
     static func element(_ app: XCUIApplication, _ identifier: String) -> XCUIElement {
         app.descendants(matching: .any).matching(identifier: identifier).firstMatch
     }

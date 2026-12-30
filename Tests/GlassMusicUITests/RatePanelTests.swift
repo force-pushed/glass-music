@@ -7,7 +7,7 @@ final class RatePanelTests: XCTestCase {
         continueAfterFailure = false
     }
 
-    /// 演示模式点歌并进入播放页（迷你播放器按坐标点击），然后等待「更多」入口出现；
+    /// 演示模式点歌并进入播放页，然后等待「更多」入口出现；
     /// 找不到时截图并打印当前按钮清单，方便在 CI 日志里定位是哪一层没出现。
     private func openPlayerAndFindMore(app: XCUIApplication, moreIdentifier: String, style: String) -> XCUIElement {
         let libraryTab = app.tabBars.buttons["音乐库"].firstMatch
@@ -22,20 +22,11 @@ final class RatePanelTests: XCTestCase {
         XCTAssertTrue(song.waitForExistence(timeout: 15), "歌单里没有演示歌曲行")
         song.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
 
-        let miniPlayer = UITestSupport.element(app, "mini-player")
-        XCTAssertTrue(miniPlayer.waitForExistence(timeout: 20), "点歌后没有出现迷你播放器")
-        // iOS 26 的底部配件迷你播放器在 XCUITest 中偶发报告零尺寸 frame，直接点底栏配件位置；
-        // 配件有入场动画，等一下再点，没打开就再点一次
-        sleep(1)
         let more = UITestSupport.element(app, moreIdentifier)
-        for _ in 0..<3 {
-            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.86)).tap()
-            if more.waitForExistence(timeout: 6) { break }
-            sleep(1)
-        }
+        let opened = UITestSupport.openDemoPlayer(app, waitingFor: moreIdentifier, test: self)
         UITestSupport.snapshot(app, name: "rate-player-open-\(style)", test: self)
 
-        if !more.exists {
+        if !opened {
             let buttons = app.descendants(matching: .button).allElementsBoundByIndex.prefix(40)
             let texts = app.staticTexts.allElementsBoundByIndex.prefix(30).map(\.label)
             let dump = "buttons=" + buttons.map { "\($0.identifier)|\($0.label)" }.joined(separator: " ; ") + " || texts=" + texts.joined(separator: " ; ")

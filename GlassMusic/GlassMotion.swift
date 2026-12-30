@@ -35,7 +35,7 @@ struct PlayerPages<Album: View, Lyrics: View>: View {
     }
 }
 
-enum GlassSurface: Hashable {
+enum GlassZoomID: Hashable {
     case nowPlaying, settings, fonts, daily
     case chart(SongSource, Int)
     case playlist(SongSource, Int)
@@ -43,7 +43,7 @@ enum GlassSurface: Hashable {
 
 extension View {
     @ViewBuilder
-    func glassZoomSource(_ surface: GlassSurface, in namespace: Namespace.ID) -> some View {
+    func glassZoomSource(_ surface: GlassZoomID, in namespace: Namespace.ID) -> some View {
         if #available(iOS 18, *) {
             matchedTransitionSource(id: surface, in: namespace)
         } else {
@@ -51,14 +51,14 @@ extension View {
         }
     }
 
-    func glassZoomDestination(_ surface: GlassSurface, in namespace: Namespace.ID) -> some View {
+    func glassZoomDestination(_ surface: GlassZoomID, in namespace: Namespace.ID) -> some View {
         modifier(GlassZoomDestination(surface: surface, namespace: namespace))
     }
 }
 
 private struct GlassZoomDestination: ViewModifier {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    let surface: GlassSurface
+    let surface: GlassZoomID
     let namespace: Namespace.ID
 
     @ViewBuilder

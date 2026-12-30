@@ -86,24 +86,40 @@ final class DemoFlowTests: XCTestCase {
 
         let slider = openRateSettings()
         let reset = app.buttons["motion-rate-reset"].firstMatch
+        let displayedRate = app.staticTexts["motion-rate-value"].firstMatch
         XCTAssertTrue(reset.waitForExistence(timeout: 5))
+        XCTAssertTrue(displayedRate.waitForExistence(timeout: 5))
         reset.tap()
-        XCTAssertTrue(app.staticTexts["1.0×"].firstMatch.waitForExistence(timeout: 5))
-        // Slider 的无障碍值是带倍率的文本而非百分比，直接模拟用户拖到最右端。
-        let thumb = slider.coordinate(withNormalizedOffset: CGVector(dx: 0.41, dy: 0.5))
-        let maximum = slider.coordinate(withNormalizedOffset: CGVector(dx: 0.99, dy: 0.5))
-        thumb.press(forDuration: 0.1, thenDragTo: maximum)
-        XCTAssertTrue(app.staticTexts["2.0×"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertEqual(displayedRate.label, "1.0×")
+        XCTAssertTrue(slider.isHittable)
+
+        // iOS 滑块的拇指边距随系统样式变化；模拟真实拖动而不依赖像素恰好命中 2.0×。
+        // 倍率上限另由 MotionRate 单测验证，这里验证非默认倍率、重启持久化和恢复。
+        for origin in [CGFloat(0.41), 0.44, 0.38] {
+            if displayedRate.label != "1.0×" { break }
+            let thumb = slider.coordinate(withNormalizedOffset: CGVector(dx: origin, dy: 0.5))
+            let target = slider.coordinate(withNormalizedOffset: CGVector(dx: 0.87, dy: 0.5))
+            thumb.press(forDuration: 0.15, thenDragTo: target)
+            let changed = XCTNSPredicateExpectation(
+                predicate: NSPredicate(format: "label != %@", "1.0×"), object: displayedRate)
+            if XCTWaiter.wait(for: [changed], timeout: 4) == .completed { break }
+        }
         UITestSupport.snapshot(app, name: "demo-animation-rate", test: self)
+        let selectedRate = displayedRate.label
+        let selectedNumber = try XCTUnwrap(Double(selectedRate.replacingOccurrences(of: "×", with: "")))
+        XCTAssertGreaterThan(selectedNumber, 1, "向右拖动应增大动画倍率，实际为 \(selectedRate)")
+        XCTAssertLessThanOrEqual(selectedNumber, 2)
+
         app.terminate()
         app.launch()
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 30))
         XCTAssertTrue(profile.waitForExistence(timeout: 15))
         profile.tap()
         _ = openRateSettings()
-        XCTAssertTrue(app.staticTexts["2.0×"].firstMatch.waitForExistence(timeout: 5), "重启应用后应保留动画倍率")
+        XCTAssertTrue(displayedRate.waitForExistence(timeout: 5))
+        XCTAssertEqual(displayedRate.label, selectedRate, "重启应用后应保留实际选择的倍率")
         reset.tap()
-        XCTAssertTrue(app.staticTexts["1.0×"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertEqual(displayedRate.label, "1.0×")
     }
 
     func testSearchAndToggleSmartTransition() throws {

@@ -272,7 +272,10 @@ struct MotionRateSettings: View {
                 Label("动画速率", systemImage: "speedometer")
                     .font(GlassFont.appFont(15, .semibold))
                 Spacer()
-                Text(verbatim: label).monospacedDigit().foregroundStyle(Color.glassAmber)
+                Text(verbatim: label)
+                    .monospacedDigit()
+                    .foregroundStyle(Color.glassAmber)
+                    .accessibilityIdentifier("motion-rate-value")
             }
             HStack {
                 Image(systemName: "tortoise").accessibilityHidden(true)

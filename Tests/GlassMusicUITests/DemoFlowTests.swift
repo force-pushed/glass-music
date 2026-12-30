@@ -73,10 +73,13 @@ final class DemoFlowTests: XCTestCase {
         thumb.press(forDuration: 0.1, thenDragTo: maximum)
         XCTAssertTrue(app.staticTexts["2.0×"].firstMatch.waitForExistence(timeout: 5))
         UITestSupport.snapshot(app, name: "demo-animation-rate", test: self)
-        app.buttons["settings-back"].firstMatch.tap()
-
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 30))
+        XCTAssertTrue(profile.waitForExistence(timeout: 15))
+        profile.tap()
         _ = openRateSettings()
-        XCTAssertTrue(app.staticTexts["2.0×"].firstMatch.waitForExistence(timeout: 5), "重新进入设置时应保留动画倍率")
+        XCTAssertTrue(app.staticTexts["2.0×"].firstMatch.waitForExistence(timeout: 5), "重启应用后应保留动画倍率")
         reset.tap()
         XCTAssertTrue(app.staticTexts["1.0×"].firstMatch.waitForExistence(timeout: 5))
     }

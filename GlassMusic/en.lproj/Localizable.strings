@@ -1065,3 +1065,10 @@
 "恢复 1×" = "Reset to 1×";
 "已开启减弱动态效果，部分动画将跳过。" = "Reduce Motion is on. Some animations are skipped.";
 "调整页面切换、底栏回弹和播放器动效，音乐播放速度不变。" = "Adjust page, tab bar and player animations without changing playback speed.";
+
+"部件错峰滑入与可调动画速率" = "Staggered component slides and adjustable animation speed";
+"主页、搜索、音乐库和我的改为标题、卡片和内容板块依次滑入，保留滚动位置与标签切换方向" = "Home, Search, Library and Profile now slide in by title, card and section, preserving the scroll position and tab switching direction.";
+"外观与界面新增动画速率，默认 0.8×，范围 0.3× 至 2×，支持预览、恢复 1× 和自动保存" = "Animation speed is now adjustable under Appearance & Interface, with a default of 0.8×, a range of 0.3× to 2×, preview, reset to 1× and automatic saving.";
+"界面动画速率独立于音乐播放倍速和智能过渡" = "Interface animation speed is independent of audio playback rate and Smart Transition.";
+"旧系统底栏、滑动切歌和播放器下拉取消后的回弹统一使用所选速率，拖动跟手不受影响" = "Legacy tab bar, track swipe and canceled player pull-downs now settle using the selected rate without changing finger tracking.";
+"尊重系统减弱动态效果，重复选择同一标签和切换后才出现的板块不重复播放错峰动画" = "Reduce Motion is respected. Reselecting the current tab or content that appears after switching no longer replays the staggered animation.";

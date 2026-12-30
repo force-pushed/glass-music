@@ -13,10 +13,20 @@ struct VersionLog: Identifiable {
 
 enum ChangelogStore {
     static var currentVersion: String {
-        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.1.11"
+        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.1.12"
     }
 
     static let logs: [VersionLog] = [
+        VersionLog(
+            id: "0.1.12",
+            version: "0.1.12",
+            title: "歌曲行单层玻璃 + 搜索页微调",
+            features: [
+                "榜单 / 今日推荐 / QQ 歌单详情的歌曲行改用歌单页现成的单层玻璃行（glassRow），不再在外面另套一层静态胶囊，任何 UI 样式下都只有一层；主页聚合搜索结果行同样关掉内层行玻璃",
+                "搜索页「热搜榜」标题右侧的「网易云音乐」来源小字去掉（顶部胶囊已经标明当前平台）",
+            ],
+            fixes: []
+        ),
         VersionLog(
             id: "0.1.11",
             version: "0.1.11",
@@ -28,7 +38,7 @@ enum ChangelogStore {
                 "日志查看器改版：顶部级别胶囊筛选（带条数统计），日志卡片改成级别 + 时间在上、正文在下；工具栏新增「清空日志」按钮（带确认弹窗）",
                 "详情页头图封面放大 6%，裁掉专辑封面自带的画框；今日推荐 / QQ 歌单详情歌曲行加上和榜单一致的胶囊背景",
                 "排行榜卡片去掉 1/2/3 数字角标和底部文字；推荐歌单卡片等高、标题居中",
-                "修复歌曲行双层胶囊：榜单 / 今日推荐 / QQ 歌单详情的歌曲行改用歌单页现成的单层玻璃行（glassRow），不再在外面另套一层静态胶囊；聚合搜索结果行同样关掉 SongCell 自带的行玻璃，任何 UI 样式下都只有一层",
+                "修复榜单行双层胶囊：SongCell 在「原生简洁」样式下会再画一层背景，RankSongRow 补上 suppressNativeCleanRowGlass；首行内框残影一并修复",
                 "修复免责声明页徽章空白（shield.checkmark 不是有效 SF Symbol，改为 checkmark.shield.fill）",
                 "本地音乐库：去掉最后一张歌单卡片后面多出的分隔线；本地歌单歌曲行补上 listRowInsets，行间距恢复正常",
                 "「我的」个人卡片去掉昵称下方的账号副标题行；赞赏码更新",
@@ -45,7 +55,6 @@ enum ChangelogStore {
                 "日志写盘改为后台队列批量追加（每 0.6 秒或攒满 64 条写一次，一次打开文件批量写入），并把日志目录缓存起来；日志调用不再在调用线程（往往是主线程）做 open/stat/write",
                 "玻璃加载动画（GlassLoader）隐藏时不再常驻：搜索框、搜索页顶部、发现页搜索框里的加载指示改成按需出现（原来用 opacity(0) 藏在视图树里，repeatForever 动画会一直跑）",
                 "背景氛围的柔光从 blur(100)/blur(110) 的大半径高斯模糊改成径向渐变，肉眼效果一致，省掉每帧的离屏模糊计算",
-                "搜索页「热搜榜」标题右侧的「网易云音乐」来源小字去掉（顶部胶囊已经标明当前平台）",
                 "修复一些已知问题",
             ],
             fixes: []
@@ -699,7 +708,7 @@ struct UpdateChecker {
     }
 
     static var currentVersion: String {
-        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.1.11"
+        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.1.12"
     }
 
     /// 解析构建号的整数前缀：`109.1` -> `109`，与 server/publish_update.py 保持一致。
@@ -1098,7 +1107,7 @@ struct RuntimeEnvironmentRows: View {
     }
 
     private var appVersion: String {
-        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.1.11"
+        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.1.12"
     }
 
     private var buildNumber: String {

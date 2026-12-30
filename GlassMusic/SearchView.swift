@@ -526,17 +526,11 @@ struct SearchView: View {
 
                 // 热搜榜：一张玻璃卡，标题在卡片内，两栏排列（左 1..n/2，右 n/2+1..n）
                 VStack(alignment: .leading, spacing: 4) {
-                    HStack(alignment: .firstTextBaseline) {
-                        Text(glassLocalized("热搜榜", "Trending"))
-                            .font(GlassFont.appFont(16, .bold))
-                            .foregroundStyle(Color.glassLabel)
-                        Spacer()
-                        Text(LocalizedStringKey(provider.rawValue))
-                            .font(GlassFont.appFont(11))
-                            .foregroundStyle(Color.glassComment)
-                    }
-                    .padding(.horizontal, 4)
-                    .padding(.bottom, 2)
+                    Text(glassLocalized("热搜榜", "Trending"))
+                        .font(GlassFont.appFont(16, .bold))
+                        .foregroundStyle(Color.glassLabel)
+                        .padding(.horizontal, 4)
+                        .padding(.bottom, 2)
 
                     if hotWords.isEmpty {
                         LoadingStateView(compact: true)

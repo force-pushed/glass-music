@@ -13,10 +13,21 @@ struct VersionLog: Identifiable {
 
 enum ChangelogStore {
     static var currentVersion: String {
-        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.1.12"
+        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.1.13"
     }
 
     static let logs: [VersionLog] = [
+        VersionLog(
+            id: "0.1.13",
+            version: "0.1.13",
+            title: "页面切换与底栏动效更新，新增智能过渡",
+            features: [
+                "主页、搜索、音乐库和我的随标签顺序滑入，底栏选中时轻轻回弹",
+                "从迷你播放器展开播放页，点按封面可在歌词和大封面之间切换",
+                "在「我的 → 设置 → 播放设置」开启智能过渡，根据歌曲尾声音量自动调整淡入淡出时间",
+            ],
+            fixes: []
+        ),
         VersionLog(
             id: "0.1.12",
             version: "0.1.12",
@@ -708,7 +719,7 @@ struct UpdateChecker {
     }
 
     static var currentVersion: String {
-        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.1.12"
+        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.1.13"
     }
 
     /// 解析构建号的整数前缀：`109.1` -> `109`，与 server/publish_update.py 保持一致。
@@ -1107,7 +1118,7 @@ struct RuntimeEnvironmentRows: View {
     }
 
     private var appVersion: String {
-        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.1.12"
+        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.1.13"
     }
 
     private var buildNumber: String {

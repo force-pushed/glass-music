@@ -13,7 +13,8 @@ struct MiniPlayerView: View {
     @State private var activeLine: Int?
     @Binding var showPlayer: Bool
     var presentation: Presentation = .dock
-    var transitionNamespace: Namespace.ID?
+    let transitionNamespace: Namespace.ID
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var miniLyrics: [LyricLine] = []
     @AppStorage("glass.lyricOffset") private var lyricOffset = 0.0
     @AppStorage("glass.uiStyle") private var uiStyleRaw = GlassUIStyle.liquid.rawValue
@@ -64,7 +65,7 @@ struct MiniPlayerView: View {
                     .lineLimit(1)
                     .truncationMode(.tail)
                     .minimumScaleFactor(0.82)
-                    .animation(.easeInOut(duration: 0.25), value: currentLyricLine?.text)
+                    .animation(reduceMotion ? nil : .easeInOut(duration: 0.18), value: currentLyricLine?.text)
             }
             .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
             .layoutPriority(2)
@@ -139,14 +140,12 @@ struct MiniPlayerView: View {
         }
         .clipShape(RoundedRectangle(cornerRadius: containerRadius, style: .continuous))
         .shadow(color: presentation.showsCardSurface ? .black.opacity(0.16) : .clear, radius: 12, y: 6)
-        .scaleEffect(showPlayer ? 0.985 : 1)
-        .animation(.spring(response: 0.34, dampingFraction: 0.86), value: showPlayer)
         .contentShape(RoundedRectangle(cornerRadius: containerRadius, style: .continuous))
         .onTapGesture {
             GlassHaptics.tap()
             showPlayer = true
         }
-        .transitionSource(in: transitionNamespace)
+        .glassZoomSource(.nowPlaying, in: transitionNamespace)
         .padding(.horizontal, presentation.showsCardSurface ? 12 : 0)
         .accessibilityElement(children: .contain)
         .accessibilityAddTraits(.isButton)
@@ -182,32 +181,5 @@ struct MiniPlayerView: View {
         guard let raw else { return }
         guard player.currentSong?.identityKey == identity else { return }
         miniLyrics = LyricParser.parse(raw)
-    }
-}
-
-enum GlassNowPlayingTransitionID {
-    static let surface = "glass-now-playing-surface"
-}
-
-private struct GlassTransitionSourceModifier: ViewModifier {
-    let namespace: Namespace.ID?
-
-    @ViewBuilder
-    func body(content: Content) -> some View {
-        if let namespace, #available(iOS 18.0, *) {
-            content.matchedTransitionSource(
-                id: GlassNowPlayingTransitionID.surface,
-                in: namespace
-            )
-        } else {
-            content
-        }
-    }
-}
-
-private extension View {
-    @ViewBuilder
-    func transitionSource(in namespace: Namespace.ID?) -> some View {
-        modifier(GlassTransitionSourceModifier(namespace: namespace))
     }
 }

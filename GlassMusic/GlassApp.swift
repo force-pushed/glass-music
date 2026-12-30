@@ -6,6 +6,7 @@ struct GlassApp: App {
     @Environment(\.scenePhase) private var scenePhase
     @StateObject private var auth = AuthStore()
     @StateObject private var player = PlayerManager()
+    @AppStorage(PlayerManager.smartTransitionKey) private var smartTransition = false
     @StateObject private var theme = ThemeStore.shared
     @StateObject private var favorites = FavoritesStore.shared
     /// 免责声明确认状态：未确认前主界面在模糊层下方可见，确认后移除门禁
@@ -70,6 +71,7 @@ struct GlassApp: App {
                 FontManager.reinstallIfNeeded()
                 theme.restoreWallpapersIfNeeded()
             }
+            .onChange(of: smartTransition) { player.setSmartTransitionEnabled($0) }
             .onChange(of: scenePhase) { phase in
                 switch phase {
                 case .active:

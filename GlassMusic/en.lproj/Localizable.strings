@@ -1055,3 +1055,7 @@
 "心动模式暂时不可用" = "Heartbeat Mode is unavailable right now";
 "已开启心动模式" = "Heartbeat Mode started";
 "心动模式加载失败" = "Failed to load Heartbeat Mode";
+"显示歌词" = "Show Lyrics";
+"返回封面" = "Return to Artwork";
+"智能过渡" = "Smart Transition";
+"智能分析音乐，让歌曲丝滑衔接，让听感更流畅" = "Analyze the end of each track to blend smoothly into the next one.";

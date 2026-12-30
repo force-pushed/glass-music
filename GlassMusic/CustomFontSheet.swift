@@ -127,7 +127,7 @@ struct CustomFontSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("完成") { GlassSlideBackTransition.perform { dismiss() } }
+                    Button("完成") { dismiss() }
                 }
             }
         }

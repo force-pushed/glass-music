@@ -29,9 +29,7 @@ enum RootTab: String, CaseIterable, Identifiable {
 }
 struct RootView: View {
     @EnvironmentObject private var theme: ThemeStore
-    @EnvironmentObject private var auth: AuthStore
     @EnvironmentObject private var player: PlayerManager
-    @EnvironmentObject private var favorites: FavoritesStore
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -87,16 +85,13 @@ struct RootView: View {
         }
     }
 
-    private var usesSystemPlayerDismissal: Bool {
-        if #available(iOS 18.0, *) { return !reduceMotion }
-        return false
-    }
-
     var body: some View {
         let _ = theme.accent
+        let tabs = orderedTabs
+        let selectedIndex = tabs.firstIndex(of: selection) ?? 0
         let rootTabs = TabView(selection: $selection) {
-            ForEach(orderedTabs) { tab in
-                TabSwitchAnimator(tab: tab, selection: selection) {
+            ForEach(tabs) { tab in
+                TabSwitchAnimator(index: tabs.firstIndex(of: tab) ?? 0, selectedIndex: selectedIndex) {
                     tabContent(tab)
                 }
                     .tabItem {
@@ -140,7 +135,6 @@ struct RootView: View {
                 rootTabs
                     .safeAreaInset(edge: .bottom, spacing: 0) {
                         legacyFloatingTabBar
-                            .transition(.move(edge: .bottom).combined(with: .opacity))
                     }
             }
         }
@@ -149,22 +143,8 @@ struct RootView: View {
             platformSelectionMenu
         }
         .fullScreenCover(isPresented: $showPlayer) {
-            if #available(iOS 18.0, *), !reduceMotion {
-                playerPresentation
-                    .navigationTransition(
-                        .zoom(
-                            sourceID: GlassNowPlayingTransitionID.surface,
-                            in: nowPlayingTransition
-                        )
-                    )
-            } else if #available(iOS 16.4, *) {
-                playerPresentation
-            } else {
-                playerPresentation
-            }
+            GlassNowPlayingPresentation(isPresented: $showPlayer, namespace: nowPlayingTransition)
         }
-        .animation(reduceMotion ? nil : .spring(response: 0.4, dampingFraction: 0.86), value: player.currentSong?.identityKey)
-        .animation(reduceMotion ? nil : .easeInOut(duration: 0.22), value: selection)
         .overlay(alignment: .topTrailing) {
             DebugFPSOverlay()
                 .padding(.top, 60)
@@ -206,26 +186,25 @@ struct RootView: View {
                 )
                     .environmentObject(player.clock)
                     .padding(.horizontal, 12)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                    .transition(reduceMotion ? .identity : .offset(y: 16).combined(with: .opacity))
             }
 
             KumoneGlassTabBar(
                 items: orderedTabs.map {
                     KumoneGlassTabBar.Item(tab: $0, title: $0.title, icon: $0.icon, slot: $0.iconSlot)
                 },
-                selection: $selection,
+                selection: selection,
                 labelsVisible: tabLabelsVisible,
                 accentIsNativeClean: isNativeClean,
                 onHomeLongPress: { showHomePlatformMenu = true }
             ) { tab in
                 guard selection != tab else { return }
                 GlassHaptics.select()
-                withAnimation(.spring(response: 0.28, dampingFraction: 0.78)) {
-                    selection = tab
-                }
+                selection = tab
             }
             .frame(width: legacyTabResolvedWidth)
         }
+        .animation(reduceMotion ? nil : GlassMotion.settle, value: player.currentSong != nil)
         .padding(.horizontal, 18)
         .padding(.bottom, 12)
         .offset(x: CGFloat(legacyTabOffsetX), y: CGFloat(legacyTabOffsetY))
@@ -244,121 +223,66 @@ struct RootView: View {
             }
         }
     }
-
-    @ViewBuilder
-    private var playerPresentation: some View {
-        GlassNowPlayingPresentation(
-            isPresented: $showPlayer,
-            usesSystemInteractiveDismissal: usesSystemPlayerDismissal
-        ) {
-            PlayerView(isPresented: $showPlayer)
-                .environmentObject(favorites)
-                .environmentObject(player)
-                .environmentObject(player.clock)
-                .environmentObject(auth)
-        }
-    }
-}
-private enum GlassNowPlayingPresentationMetrics {
-    static let indicatorTopSpacing: CGFloat = 6
-    static let indicatorWidth: CGFloat = 52
-    static let indicatorHeight: CGFloat = 5
-    static let indicatorHitWidth: CGFloat = 180
-    static let indicatorHitHeight: CGFloat = 82
-    static let dismissDistance: CGFloat = 110
-    static let dismissPrediction: CGFloat = 190
-    static let dismissAnimation = Animation.spring(
-        response: 0.52,
-        dampingFraction: 0.90,
-        blendDuration: 0.10
-    )
 }
 
-struct GlassNowPlayingPresentation<Content: View>: View {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+/// 全屏封面继承根视图的环境对象，只需额外传入独立更新的播放时钟。
+struct GlassNowPlayingPresentation: View {
+    @EnvironmentObject private var player: PlayerManager
     @Binding var isPresented: Bool
-    let usesSystemInteractiveDismissal: Bool
-    let content: Content
-    @ObservedObject private var appleLayout = AppleMusicLayoutStore.shared
-    @State private var dragOffset: CGFloat = 0
-
-    init(
-        isPresented: Binding<Bool>,
-        usesSystemInteractiveDismissal: Bool,
-        @ViewBuilder content: () -> Content
-    ) {
-        _isPresented = isPresented
-        self.usesSystemInteractiveDismissal = usesSystemInteractiveDismissal
-        self.content = content()
-    }
+    let namespace: Namespace.ID
 
     var body: some View {
-        GeometryReader { proxy in
-            let isPhone = proxy.size.width < 720
-            ZStack(alignment: .top) {
-                content
-
-                if isPhone {
-                    dragIndicator(safeAreaTop: proxy.safeAreaInsets.top)
-                }
-            }
-            .frame(width: proxy.size.width, height: proxy.size.height)
-            .offset(y: usesSystemInteractiveDismissal ? 0 : dragOffset)
-        }
-        .onAppear { dragOffset = 0 }
+        PlayerView(isPresented: $isPresented)
+            .environmentObject(player.clock)
+            .modifier(PlayerPullDown(isPresented: $isPresented))
+            .glassZoomDestination(.nowPlaying, in: namespace)
     }
+}
+
+/// 系统缩放已带交互收起手势。仅在普通全屏模式下补上顶部下拉，保留标题点按。
+private struct PlayerPullDown: ViewModifier {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @ObservedObject private var appleLayout = AppleMusicLayoutStore.shared
+    @Binding var isPresented: Bool
+    @GestureState(resetTransaction: Transaction(animation: GlassMotion.settle)) private var drag: CGFloat = 0
+    @State private var closingOffset: CGFloat = 0
 
     @ViewBuilder
-    private func dragIndicator(safeAreaTop: CGFloat) -> some View {
-        let surface = ZStack(alignment: .top) {
-            Color.clear
-            Capsule()
-                // Keep the indicator's hit area and gesture, but hide the visual
-                // handle so the player uses a clean full-screen surface.
-                .fill(.clear)
-                .frame(
-                    width: GlassNowPlayingPresentationMetrics.indicatorWidth,
-                    height: GlassNowPlayingPresentationMetrics.indicatorHeight
-                )
-                .padding(.top, GlassNowPlayingPresentationMetrics.indicatorTopSpacing)
-        }
-        .frame(
-            width: GlassNowPlayingPresentationMetrics.indicatorHitWidth,
-            height: GlassNowPlayingPresentationMetrics.indicatorHitHeight
-        )
-        .modifier(AppleMusicLayoutTransform(entry: appleLayout.entry(for: .top)))
-        .contentShape(Rectangle())
-        .accessibilityLabel("下拉关闭播放页")
-
-        if usesSystemInteractiveDismissal {
-            surface
-                .padding(.top, safeAreaTop)
+    func body(content: Content) -> some View {
+        if GlassMotion.usesZoom(reduceMotion: reduceMotion) {
+            content
         } else {
-            surface
-                .padding(.top, safeAreaTop)
-                .gesture(dismissGesture)
+            GeometryReader { proxy in
+                let entry = appleLayout.entry(for: .top)
+                let bounds = proxy.frame(in: .global)
+                let hitArea = CGRect(x: bounds.midX + entry.x - 90 * entry.scale,
+                                     y: bounds.minY + entry.y,
+                                     width: 180 * entry.scale, height: 82 * entry.scale)
+                content
+                    .frame(width: proxy.size.width, height: proxy.size.height)
+                    .offset(y: reduceMotion ? 0 : max(drag, closingOffset))
+                    .simultaneousGesture(dismissGesture(in: hitArea))
+            }
         }
     }
 
-    private var dismissGesture: some Gesture {
-        DragGesture(minimumDistance: 3, coordinateSpace: .global)
-            .onChanged { value in
-                dragOffset = max(value.translation.height, 0)
+    private func dismissGesture(in hitArea: CGRect) -> some Gesture {
+        DragGesture(minimumDistance: 8, coordinateSpace: .global)
+            .updating($drag) { value, offset, _ in
+                guard hitArea.contains(value.startLocation), !reduceMotion,
+                      value.translation.height > abs(value.translation.width) else {
+                    offset = 0
+                    return
+                }
+                offset = max(0, value.translation.height)
             }
             .onEnded { value in
-                let translation = max(value.translation.height, 0)
-                let prediction = max(value.predictedEndTranslation.height, 0)
-                if translation > GlassNowPlayingPresentationMetrics.dismissDistance
-                    || prediction > GlassNowPlayingPresentationMetrics.dismissPrediction {
-                    GlassHaptics.medium()
-                    withAnimation(reduceMotion ? nil : GlassNowPlayingPresentationMetrics.dismissAnimation) {
-                        isPresented = false
-                    }
-                } else {
-                    withAnimation(reduceMotion ? nil : .spring(response: 0.32, dampingFraction: 0.82)) {
-                        dragOffset = 0
-                    }
-                }
+                let dy = value.translation.height
+                guard hitArea.contains(value.startLocation), dy > abs(value.translation.width),
+                      dy > 110 || (dy > 24 && value.predictedEndTranslation.height > 190) else { return }
+                GlassHaptics.medium()
+                closingOffset = dy
+                isPresented = false
             }
     }
 }
@@ -411,34 +335,23 @@ private struct ClearSheetBackground: ViewModifier {
     }
 }
 
-/// 泛型类型里不允许 static stored property，所以把标签切换动画常量放在这里。
-/// 调慢后的节奏：约 0.85 秒弹簧。
-private enum TabSwitchMotion {
-    static let animation = Animation.spring(response: 0.85, dampingFraction: 0.9)
-}
-
-/// 切换底部标签时给页面内容加一个轻微的缩放入场动画。
-/// 不再改变透明度 / 位移：之前淡入会让页面在切换瞬间发白，看起来像“闪一下”。
+/// 以靠近上一个标签的一侧为轴收至原尺寸。始终覆盖屏幕，避免浅色背景闪现。
 private struct TabSwitchAnimator<Content: View>: View {
-    let tab: RootTab
-    let selection: RootTab
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    let index: Int
+    let selectedIndex: Int
     @ViewBuilder var content: () -> Content
-    /// 首次加载只做一次进入动画；从播放页 / 设置页等全屏封面返回时不再重新缩放
-    @State private var introDone = false
-
-    private var isSelected: Bool { selection == tab }
-    /// 未选中（以及首次进入时）轻微放大，选中后回弹到 100%；放大裁掉边缘不会露出底色
-    private var scale: CGFloat { isSelected ? (introDone ? 1 : 1.03) : 1.03 }
+    @State private var appeared = false
 
     var body: some View {
+        let selected = index == selectedIndex
         content()
-            .scaleEffect(scale, anchor: .center)
-            .animation(TabSwitchMotion.animation, value: selection)
+            .scaleEffect(reduceMotion || (selected && appeared) ? 1 : 1.036,
+                         anchor: index > selectedIndex ? .leading : .trailing)
+            .animation(selected && !reduceMotion ? GlassMotion.tab : nil, value: selected)
             .onAppear {
-                guard !introDone else { return }
-                withAnimation(TabSwitchMotion.animation) {
-                    introDone = true
-                }
+                guard !appeared else { return }
+                withAnimation(reduceMotion ? nil : GlassMotion.tab) { appeared = true }
             }
     }
 }
@@ -486,7 +399,7 @@ private struct KumoneGlassTabBar: View {
     }
 
     let items: [Item]
-    @Binding var selection: RootTab
+    let selection: RootTab
     var labelsVisible: Bool
     var accentIsNativeClean: Bool
     var onHomeLongPress: (() -> Void)?
@@ -498,7 +411,7 @@ private struct KumoneGlassTabBar: View {
 
     private let innerInset: CGFloat = 4
     private let contentHeight: CGFloat = 56
-    private let settle = Animation.spring(response: 0.35, dampingFraction: 0.82)
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         GeometryReader { geo in
@@ -581,19 +494,15 @@ private struct KumoneGlassTabBar: View {
                 isDragging = true
                 dragX = value.location.x
                 let tab = items[index(for: value.location.x, cellW: cellW, count: count)].tab
-                if tab != selection {
-                    selection = tab
-                    onSelect(tab)
-                }
+                if tab != selection { onSelect(tab) }
             }
             .onEnded { value in
                 let tab = items[index(for: value.location.x, cellW: cellW, count: count)].tab
-                withAnimation(settle) {
-                    selection = tab
+                withAnimation(reduceMotion ? nil : GlassMotion.settle) {
                     onSelect(tab)
                     dragX = nil
+                    isDragging = false
                 }
-                isDragging = false
             }
     }
 }

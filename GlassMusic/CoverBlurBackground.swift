@@ -19,15 +19,18 @@ import CoreImage.CIFilterBuiltins
 struct CoverBlurBackground: UIViewRepresentable {
     let url: URL?
     let scheme: ColorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func makeUIView(context: Context) -> CoverBlurView {
         let view = CoverBlurView()
+        view.reduceMotion = reduceMotion
         view.updateScheme(scheme)
         view.load(url: url)
         return view
     }
 
     func updateUIView(_ uiView: CoverBlurView, context: Context) {
+        uiView.reduceMotion = reduceMotion
         uiView.updateScheme(scheme)
         uiView.load(url: url)
     }
@@ -39,6 +42,11 @@ final class CoverBlurView: UIView {
     private let gradientHost = UIView()
     private let tintView = UIView()
     private var currentURL: URL?
+    var reduceMotion = false {
+        didSet {
+            if oldValue != reduceMotion { startBackgroundAnimations() }
+        }
+    }
     private static let imageCache = NSCache<NSURL, UIImage>()
     private static let blurQueue = DispatchQueue(label: "glass.coverblur", qos: .utility)
     private static let ciContext = CIContext(options: [.useSoftwareRenderer: false])
@@ -84,6 +92,7 @@ final class CoverBlurView: UIView {
         gradientLayer.removeAnimation(forKey: "glassGradStart")
         gradientLayer.removeAnimation(forKey: "glassGradEnd")
         imageView.transform = .identity
+        guard !reduceMotion else { return }
 
         let scale = CABasicAnimation(keyPath: "transform.scale")
         scale.fromValue = 1.0
@@ -122,6 +131,7 @@ final class CoverBlurView: UIView {
 
     func load(url: URL?) {
         guard let url else {
+            currentURL = nil
             imageView.image = nil
             return
         }
@@ -130,13 +140,19 @@ final class CoverBlurView: UIView {
         currentURL = url
 
         if let cached = Self.imageCache.object(forKey: url as NSURL) {
-            setImage(cached, animated: false)
-            applyGradientIfNeeded(for: url)
+            setImage(cached)
+            Self.blurQueue.async {
+                let colors = Self.extractGradientColors(from: cached)
+                DispatchQueue.main.async { [weak self] in
+                    guard let self, self.currentURL == url else { return }
+                    self.applyGradient(colors)
+                }
+            }
             return
         }
 
-        URLSession.shared.dataTask(with: url) { [weak self] data, _, _ in
-            guard let self, let data, let source = UIImage(data: data) else { return }
+        CoverImageLoader.shared.image(url: url, pixelSize: 480) { [weak self] image in
+            guard let self, self.currentURL == url, let source = image else { return }
             Self.blurQueue.async {
                 let blurred = Self.makeBlurredImage(source)
                 let colors = Self.extractGradientColors(from: source)
@@ -145,31 +161,21 @@ final class CoverBlurView: UIView {
                 }
                 DispatchQueue.main.async { [weak self] in
                     guard let self, self.currentURL == url else { return }
-                    if let blurred { self.setImage(blurred, animated: true) }
+                    if let blurred { self.setImage(blurred) }
                     self.applyGradient(colors)
                 }
             }
-        }.resume()
+        }
     }
 
     /// 应用封面主色渐变（带过渡动画）
     private func applyGradient(_ colors: (top: UIColor, bottom: UIColor)) {
         CATransaction.begin()
-        CATransaction.setAnimationDuration(0.6)
+        CATransaction.setDisableActions(reduceMotion)
+        CATransaction.setAnimationDuration(0.42)
         CATransaction.setAnimationTimingFunction(CAMediaTimingFunction(name: .easeInEaseOut))
         gradientLayer.colors = [colors.top.cgColor, colors.bottom.cgColor]
         CATransaction.commit()
-    }
-
-    private func applyGradientIfNeeded(for url: URL) {
-        // 缓存命中时从缓存图重算一次（成本低，仅切歌时触发一次）
-        if let cached = Self.imageCache.object(forKey: url as NSURL) {
-            let colors = Self.extractGradientColors(from: cached)
-            CATransaction.begin()
-            CATransaction.setAnimationDuration(0.6)
-            gradientLayer.colors = [colors.top.cgColor, colors.bottom.cgColor]
-            CATransaction.commit()
-        }
     }
 
     /// 封面主色渐变：从封面提取上下区域平均色，生成与封面协调的动态渐变背景
@@ -228,21 +234,14 @@ final class CoverBlurView: UIView {
         return UIImage(cgImage: cg)
     }
 
-    private func setImage(_ image: UIImage, animated: Bool) {
-        guard animated, imageView.image != nil else {
+    private func setImage(_ image: UIImage) {
+        guard !reduceMotion, imageView.image != nil else {
             imageView.image = image
-            startBackgroundAnimations()
             return
         }
-        UIView.transition(
-            with: imageView,
-            duration: 0.4,
-            options: [.transitionCrossDissolve, .beginFromCurrentState]
-        ) {
+        UIView.transition(with: imageView, duration: 0.36,
+                          options: [.transitionCrossDissolve, .beginFromCurrentState, .allowAnimatedContent]) {
             self.imageView.image = image
-        } completion: { _ in
-            // 切歌过渡结束后重新确保背景动画持续运行
-            self.startBackgroundAnimations()
         }
     }
 }

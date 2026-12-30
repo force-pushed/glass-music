@@ -81,6 +81,9 @@ final class GlassEqualizer: ObservableObject {
     private var processingGains: [Double] = Array(repeating: 0, count: 10)
     private var processingPreampLinear: Float = 1
     private var processingFormatIsFloat32 = false
+    private var measureEnergy = false
+    private var energy = TransitionEnergy()
+
     private var sampleRate: Double = 44_100
     private var coefficients: [BiquadCoefficients] = Array(repeating: .identity, count: 10)
     private var filterStates: [BiquadState] = Array(repeating: .zero, count: 80)
@@ -123,6 +126,19 @@ final class GlassEqualizer: ObservableObject {
         processingGains = normalizedGains
         processingPreampLinear = Self.linearGain(for: preampGain)
         rebuildCoefficientsLocked(using: normalizedGains)
+    }
+
+    var transitionEnergy: TransitionEnergy {
+        configurationLock.lock()
+        defer { configurationLock.unlock() }
+        return energy
+    }
+
+    func setEnergyMeasurement(_ enabled: Bool) {
+        configurationLock.lock()
+        measureEnergy = enabled
+        energy = TransitionEnergy()
+        configurationLock.unlock()
     }
 
     func setEnabled(_ enabled: Bool) {
@@ -240,7 +256,7 @@ final class GlassEqualizer: ObservableObject {
     /// the whole app lifetime, so the tap's unretained callback context is stable.
     func makeAudioMix(for track: AVAssetTrack) -> AVAudioMix? {
         configurationLock.lock()
-        let shouldProcess = processingEnabled
+        let shouldProcess = processingEnabled || measureEnergy
         configurationLock.unlock()
         guard shouldProcess else { return nil }
 
@@ -348,9 +364,31 @@ final class GlassEqualizer: ObservableObject {
         guard frameCount > 0 else { return }
         configurationLock.lock()
         defer { configurationLock.unlock() }
-        guard processingEnabled, processingFormatIsFloat32 else { return }
+        guard processingFormatIsFloat32 else { return }
 
         let buffers = UnsafeMutableAudioBufferListPointer(bufferList)
+        // 复用均衡器的音频回调，只抽样求均方功率，不改变原始样本或从音频线程发布 UI 状态。
+        if measureEnergy {
+            var sum = 0.0
+            var count = 0
+            for buffer in buffers {
+                guard let data = buffer.mData else { continue }
+                let channels = max(1, Int(buffer.mNumberChannels))
+                let samples = data.assumingMemoryBound(to: Float.self)
+                let size = min(frameCount * channels, Int(buffer.mDataByteSize) / MemoryLayout<Float>.size)
+                for frame in stride(from: 0, to: size / channels, by: 8) {
+                    for channel in 0..<channels {
+                        let sample = Double(samples[frame * channels + channel])
+                        sum += sample * sample
+                        count += 1
+                    }
+                }
+            }
+            if count > 0 {
+                energy.record(power: sum / Double(count), seconds: Double(frameCount) / sampleRate)
+            }
+        }
+        guard processingEnabled else { return }
         var firstChannelIndex = 0
         for buffer in buffers {
             let channelCount = max(Int(buffer.mNumberChannels), 1)

@@ -1,0 +1,105 @@
+import XCTest
+@testable import GlassMusic
+
+final class TransitionTests: XCTestCase {
+    func testQuietEndingStartsEarlierThanLoudEnding() {
+        var energy = TransitionEnergy()
+        XCTAssertEqual(energy.overlapSeconds, 1.6)
+        energy.record(power: 0.08, seconds: 8)
+        XCTAssertEqual(energy.overlapSeconds, 1.2, accuracy: 0.001)
+        energy.record(power: 0, seconds: 0.04)
+        XCTAssertEqual(energy.overlapSeconds, 1.2, accuracy: 0.001, "A brief gap should not trigger a long fade")
+        energy.record(power: 0.00001, seconds: 1.5)
+        XCTAssertEqual(energy.overlapSeconds, 3.8, accuracy: 0.001)
+    }
+
+    func testSilentOrInvalidSamplesUseFallback() {
+        var energy = TransitionEnergy()
+        energy.record(power: .nan, seconds: 5)
+        energy.record(power: .infinity, seconds: 1)
+        energy.record(power: -1, seconds: 10)
+        energy.record(power: 0, seconds: 8)
+        XCTAssertEqual(energy.overlapSeconds, 1.6)
+    }
+
+    func testWindowRespectsBothTracksAndRate() throws {
+        let energy = TransitionEnergy()
+        for rate in [0.5, 1.0, 1.75, 2.0] {
+            let window = try XCTUnwrap(TransitionCurve.window(outgoing: 240, incoming: 110, rate: rate, energy: energy))
+            XCTAssertEqual(window / rate, 1.6, accuracy: 0.001)
+        }
+        XCTAssertEqual(TransitionCurve.window(outgoing: 80, incoming: 10, rate: 2, energy: energy), 2)
+        XCTAssertNil(TransitionCurve.window(outgoing: .nan, incoming: 50, rate: 1, energy: energy))
+        XCTAssertNil(TransitionCurve.window(outgoing: 180, incoming: .infinity, rate: 1, energy: energy))
+        XCTAssertNil(TransitionCurve.window(outgoing: 9, incoming: 180, rate: 1, energy: energy))
+        XCTAssertNil(TransitionCurve.window(outgoing: 180, incoming: 9, rate: 1, energy: energy))
+        XCTAssertNil(TransitionCurve.window(outgoing: 180, incoming: 80, rate: 0, energy: energy))
+    }
+
+    func testEqualPowerGainsAreMonotonicAndClamped() {
+        var last = TransitionCurve.gains(progress: -1)
+        XCTAssertEqual(last.outgoing, 1)
+        XCTAssertEqual(last.incoming, 0)
+        for step in 0...101 {
+            let gains = TransitionCurve.gains(progress: Double(step) / 100)
+            XCTAssertGreaterThanOrEqual(gains.incoming, last.incoming)
+            XCTAssertLessThanOrEqual(gains.outgoing, last.outgoing)
+            let power = gains.incoming * gains.incoming + gains.outgoing * gains.outgoing
+            XCTAssertEqual(power, 1, accuracy: 0.00001)
+            last = gains
+        }
+        XCTAssertEqual(last.incoming, 1)
+        XCTAssertEqual(last.outgoing, 0, accuracy: 0.00001)
+    }
+
+    func testPageMotionTracksReorderedTabsAndIgnoresReselection() {
+        let order: [RootTab] = [.profile, .library, .discover, .search]
+        var change = TabPageChange()
+        change.move(from: .discover, to: .library, tabs: order, rightToLeft: false)
+        XCTAssertEqual(change.offset, -28)
+        let previous = change
+        change.move(from: .library, to: .library, tabs: order, rightToLeft: false)
+        XCTAssertEqual(change, previous)
+        change.move(from: .profile, to: .search, tabs: order, rightToLeft: false)
+        XCTAssertEqual(change.offset, 46)
+        change.move(from: .profile, to: .search, tabs: order, rightToLeft: true)
+        XCTAssertEqual(change.offset, -46)
+        XCTAssertEqual(change.sequence, 3)
+    }
+
+    func testTabPreviewClampsToVisibleCenters() {
+        for cell in [CGFloat(64), 80, 102] {
+            XCTAssertEqual(TabBarMotion.position(x: -40, cell: cell, count: 4), 0)
+            XCTAssertEqual(TabBarMotion.position(x: 4 * cell + 20, cell: cell, count: 4), 3)
+            for index in 0..<4 {
+                let x = (CGFloat(index) + 0.5) * cell
+                XCTAssertEqual(TabBarMotion.position(x: x, cell: cell, count: 4), CGFloat(index))
+            }
+        }
+        XCTAssertEqual(TabBarMotion.position(x: 30, cell: 0, count: 0), 0)
+    }
+
+    func testTabHighlightReturnsToRestAfterLongAndReverseMoves() {
+        XCTAssertEqual(TabBarMotion.stretch(position: 2, from: 2, to: 2), 0)
+        XCTAssertEqual(TabBarMotion.stretch(position: 0, from: 0, to: 3), 0)
+        XCTAssertEqual(TabBarMotion.stretch(position: 3.1, from: 0, to: 3), 0)
+        XCTAssertEqual(TabBarMotion.stretch(position: 1.5, from: 0, to: 3), 0.34, accuracy: 0.001)
+        XCTAssertEqual(TabBarMotion.stretch(position: 1.5, from: 3, to: 0), 0.34, accuracy: 0.001)
+        XCTAssertEqual(TabBarMotion.stretch(position: 0, from: 3, to: 0), 0)
+    }
+
+    func testTrackSwipeRejectsEdgesVerticalDragsAndReversedFlicks() {
+        let horizontal = CGSize(width: 85, height: 9)
+        let vertical = CGSize(width: -95, height: 125)
+        XCTAssertFalse(TrackSwipe.startsHorizontally(at: 30, width: 390, translation: horizontal))
+        XCTAssertFalse(TrackSwipe.startsHorizontally(at: 360, width: 390, translation: horizontal))
+        XCTAssertFalse(TrackSwipe.startsHorizontally(at: 160, width: 390, translation: vertical))
+        XCTAssertNil(TrackSwipe.direction(translation: vertical, projectedX: -220, width: 390))
+        let flick = CGSize(width: -34, height: 4)
+        XCTAssertNil(TrackSwipe.direction(translation: flick, projectedX: 250, width: 390))
+        XCTAssertNil(TrackSwipe.direction(translation: flick, projectedX: -60, width: 390))
+        XCTAssertEqual(TrackSwipe.direction(translation: flick, projectedX: -250, width: 390), .next)
+        XCTAssertEqual(TrackSwipe.direction(translation: horizontal, projectedX: 90, width: 390), .previous)
+        XCTAssertLessThan(abs(TrackSwipe.offset(for: -450, width: 390)), 390 * 0.32)
+    }
+}

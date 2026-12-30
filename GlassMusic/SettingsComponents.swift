@@ -1,5 +1,24 @@
 import SwiftUI
 
+struct SmartTransitionToggle: View {
+    @AppStorage(PlayerManager.smartTransitionKey) private var enabled = false
+
+    var body: some View {
+        Toggle(isOn: $enabled) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("智能过渡")
+                    .font(GlassFont.appFont(14, .semibold))
+                    .foregroundStyle(Color.glassLabel)
+                Text("智能分析音乐，让歌曲丝滑衔接，让听感更流畅")
+                    .font(GlassFont.appFont(12))
+                    .foregroundStyle(Color.glassComment)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .accessibilityIdentifier("smart-transition")
+    }
+}
+
 enum SettingsChevron {
     case right, down, up, none
 }
@@ -20,9 +39,7 @@ struct SettingsPinnedHeader: View {
                     .font(GlassFont.appFont(19, .bold))
                     .foregroundStyle(Color.glassLabel)
                 HStack {
-                    Button {
-                        GlassSlideBackTransition.perform { onBack() }
-                    } label: {
+                    Button(action: onBack) {
                         Image(systemName: "chevron.left")
                             .font(.system(size: 15, weight: .bold))
                             .foregroundStyle(Color.glassLabel)
@@ -68,6 +85,7 @@ struct SettingsSearchField: View {
                 .font(.system(size: 14, weight: .semibold))
                 .foregroundStyle(Color.glassComment)
             TextField(LocalizedStringKey("搜索设置"), text: $text)
+                .accessibilityIdentifier("settings-search")
                 .font(GlassFont.appFont(14.5))
                 .foregroundStyle(Color.glassLabel)
                 .autocorrectionDisabled()

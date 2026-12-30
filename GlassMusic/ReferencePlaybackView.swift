@@ -17,6 +17,7 @@ struct ReferencePlaybackView: View {
     @EnvironmentObject private var theme: ThemeStore
     @EnvironmentObject private var player: PlayerManager
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ObservedObject private var localLibrary = LocalLibraryStore.shared
     @ObservedObject private var appleLayout = AppleMusicLayoutStore.shared
 
@@ -61,23 +62,7 @@ struct ReferencePlaybackView: View {
                 VStack(spacing: 0) {
                     Color.clear.frame(height: ReferencePlaybackPresentationMetrics.headerTopSpacing)
 
-                    ZStack {
-                        if showLyrics {
-                            lyricsPage
-                                .transition(.asymmetric(
-                                    insertion: .move(edge: .bottom).combined(with: .opacity),
-                                    removal: .move(edge: .top).combined(with: .opacity)
-                                ))
-                        } else {
-                            coverPage(size: geometry.size)
-                                .transition(.asymmetric(
-                                    insertion: .move(edge: .top).combined(with: .opacity),
-                                    removal: .move(edge: .top).combined(with: .opacity)
-                                ))
-                        }
-                    }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .animation(.easeInOut(duration: 0.22), value: showLyrics)
+                    playerPages(size: geometry.size)
 
                     playbackControls(bottomInset: geometry.safeAreaInsets.bottom)
                 }
@@ -117,25 +102,40 @@ struct ReferencePlaybackView: View {
         }
     }
 
-    private func coverPage(size: CGSize) -> some View {
-        let contentWidth = max(size.width - 64, 0)
-        let artworkSize = min(contentWidth, min(size.height * 0.50, 390))
+    private func playerPages(size: CGSize) -> some View {
+        let artworkSize = max(0, min(size.width - 64, min(size.height * 0.50, 390)))
+        return PlayerPages(showLyrics: showLyrics) {
+            coverPage(artworkSize: artworkSize)
+        } lyrics: {
+            lyricsPage
+        }
+        .modifier(PlayerArtwork(showLyrics: showLyrics, size: artworkSize) {
+            CoverImage(url: song?.coverURL, size: artworkSize, cornerRadius: 18,
+                       emptyHint: player.isBuffering ? "等待开始播放…" : nil)
+                .shadow(color: .black.opacity(0.46), radius: 36, y: 18)
+        })
+        .modifier(PlayerTrackSwipe(enabled: !showLyrics))
+    }
 
-        return VStack(spacing: 0) {
+    private func coverPage(artworkSize: CGFloat) -> some View {
+        VStack(spacing: 0) {
             Spacer(minLength: 8)
 
-            CoverImage(
-                url: song?.coverURL,
-                size: artworkSize,
-                cornerRadius: 18,
-                emptyHint: player.isBuffering ? "等待开始播放…" : nil
-            )
-            .frame(width: artworkSize, height: artworkSize)
-            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-            .shadow(color: .black.opacity(0.46), radius: 36, y: 18)
-            .scaleEffect(player.isPlaying ? 1 : 0.965)
+            Button {
+                GlassHaptics.tap()
+                showLyrics = true
+            } label: {
+                Color.clear
+                    .frame(width: artworkSize, height: artworkSize)
+                    .contentShape(Rectangle())
+                    .artworkSlot(lyrics: false)
+            }
+            .buttonStyle(GlassPressButtonStyle(scale: 0.97))
+            .accessibilityLabel("显示歌词")
+            .accessibilityIdentifier("player-artwork")
+            .scaleEffect(reduceMotion || player.isPlaying ? 1 : 0.965)
             .modifier(AppleMusicLayoutTransform(entry: layoutEntry(.cover)))
-            .animation(.spring(response: 0.36, dampingFraction: 0.84), value: player.isPlaying)
+            .animation(reduceMotion ? nil : GlassMotion.settle, value: player.isPlaying)
 
             if showLyricPreview {
             VStack(spacing: 5) {
@@ -289,10 +289,14 @@ struct ReferencePlaybackView: View {
                 GlassHaptics.tap()
                 showLyrics = false
             } label: {
-                CoverImage(url: song?.coverURL, size: 48, cornerRadius: 10)
-                    .shadow(color: .black.opacity(0.26), radius: 9, y: 4)
+                Color.clear
+                    .frame(width: 48, height: 48)
+                    .contentShape(Rectangle())
+                    .artworkSlot(lyrics: true)
             }
             .buttonStyle(GlassPressButtonStyle(scale: 0.94))
+            .accessibilityLabel("返回封面")
+            .accessibilityIdentifier("lyrics-artwork")
 
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 7) {

@@ -63,6 +63,7 @@ struct LibraryView: View {
     @State private var showSyncedPlaylistSort = false
     /// 音乐库板块顺序（本地音乐库 / 我的歌单 / 最近播放，可自定义）
     @State private var libraryOrder = SectionOrderStore.load(SectionOrderStore.libraryKey, defaults: SectionOrderStore.libraryDefaults)
+    @Namespace private var detailTransition
     @State private var navigationPath: [LibraryRoute] = []
     @State private var legacyRoute: LibraryRoute?
     @State private var showCreatePlaylist = false
@@ -136,8 +137,6 @@ struct LibraryView: View {
         ZStack {
             // 页面背景：同步开启时显示壁纸/背景色，否则默认氛围渐变
             GlassBackdrop(customColor: theme.backgroundSyncAll ? theme.customBackground : nil)
-            // 实例级 UITabBar 清透风格（固定全透明，无需调节）
-            TabBarAppearanceConfigurator()
             if #unavailable(iOS 16.0) {
                 NavigationLink(
                     destination: libraryDestination(legacyRoute ?? .playlist(Playlist(id: 0, name: "", coverURL: nil))),
@@ -189,6 +188,7 @@ struct LibraryView: View {
                 }
             }
             .glassScrollIndicatorsHidden()
+            .tabPageEntrance()
             .simultaneousGesture(
                 DragGesture(minimumDistance: 6)
                     .onChanged { _ in
@@ -279,6 +279,7 @@ struct LibraryView: View {
         switch route {
         case .playlist(let playlist):
             PlaylistView(playlist: playlist)
+                .glassZoomDestination(.playlist(playlist.source, playlist.id), in: detailTransition)
                 .environmentObject(player)
                 .environmentObject(auth)
                 .environmentObject(theme)
@@ -465,6 +466,7 @@ struct LibraryView: View {
                         } label: {
                             HStack(spacing: 12) {
                                 CoverImage(url: playlist.coverURL, size: 56, cornerRadius: 12)
+                                    .glassZoomSource(.playlist(playlist.source, playlist.id), in: detailTransition)
                                 VStack(alignment: .leading, spacing: 3) {
                                     Text(playlist.name)
                                         .font(GlassFont.appFont(15, .medium))
@@ -676,6 +678,7 @@ struct LibraryView: View {
                         } label: {
                             HStack(spacing: 12) {
                                 CoverImage(url: playlist.coverURL, size: 56, cornerRadius: 12)
+                                    .glassZoomSource(.playlist(playlist.source, playlist.id), in: detailTransition)
                                 VStack(alignment: .leading, spacing: 3) {
                                     Text(playlist.name)
                                         .font(GlassFont.appFont(15, .medium))
@@ -733,6 +736,7 @@ struct LibraryView: View {
                         } label: {
                             HStack(spacing: 12) {
                                 CoverImage(url: playlist.coverURL, size: 56, cornerRadius: 12)
+                                    .glassZoomSource(.playlist(playlist.source, playlist.id), in: detailTransition)
                                 VStack(alignment: .leading, spacing: 3) {
                                     Text(playlist.name)
                                         .font(GlassFont.appFont(15, .medium))

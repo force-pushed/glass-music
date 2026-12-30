@@ -77,6 +77,10 @@ final class PlayerManager: NSObject, ObservableObject {
         let quality: GlassAudioQuality
         let thirdPartyQuality: ThirdPartyAudioQuality
         let createdAt: Date
+
+        var playbackURL: URL? {
+            resolvedThirdParty?.url ?? urlString.flatMap { URL(string: $0) }
+        }
     }
     private var prefetchedPlayback: [String: PrefetchedPlayback] = [:]
     private var prefetchTask: Task<Void, Never>?
@@ -95,6 +99,7 @@ final class PlayerManager: NSObject, ObservableObject {
     @Published var playMode: PlayMode = .sequential {
         didSet {
             guard oldValue != playMode else { return }
+            cancelTransition()
             defaults.set(playMode.rawValue, forKey: playModeKey)
         }
     }
@@ -107,6 +112,10 @@ final class PlayerManager: NSObject, ObservableObject {
     @Published var totalListeningSeconds: Double = 0
     private var listeningAccumulator: Double = 0
 
+    static let smartTransitionKey = "glass.playback.smartTransition"
+    private var smartTransitionEnabled = UserDefaults.standard.bool(forKey: PlayerManager.smartTransitionKey)
+    private var transition: SmartTransition?
+    private var transitionRequestID: String?
     private var player: AVPlayer?
     private var timeObserver: Any?
     private var endObserver: NSObjectProtocol?
@@ -217,6 +226,7 @@ final class PlayerManager: NSObject, ObservableObject {
     }
 
     deinit {
+        transition?.cancel()
         if let equalizerSettingsObserver {
             NotificationCenter.default.removeObserver(equalizerSettingsObserver)
         }
@@ -288,15 +298,14 @@ final class PlayerManager: NSObject, ObservableObject {
             return
         }
         if player.timeControlStatus == .playing {
-            player.pause()
-            isPlaying = false
+            pausePlayback()
         } else {
             applyRateToPlayer(startPlayback: true)
             isPlaying = true
+            persistListeningSeconds()
+            updateNowPlaying()
         }
         savePersistedPlaybackState()
-        persistListeningSeconds()
-        updateNowPlaying()
     }
 
     func next() {
@@ -326,6 +335,8 @@ final class PlayerManager: NSObject, ObservableObject {
     }
 
     func seek(to seconds: Double) {
+        cancelTransition()
+        GlassEqualizer.shared.setEnergyMeasurement(smartTransitionEnabled)
         let clamped = max(0, min(seconds, max(duration, 0)))
         progress = clamped
         // 用 seek 完成回调同步真实进度：避免暂停状态下拖动进度后，歌词定位与实际播放位置不一致
@@ -362,6 +373,7 @@ final class PlayerManager: NSObject, ObservableObject {
 
     func setRate(_ newRate: Double) {
         guard newRate > 0 else { return }
+        if newRate != rate { cancelTransition() }
         rate = newRate
         applyRateToPlayer()
         // item 刚 ready / seek 刚完成时，系统可能丢弃这次 rate 赋值；稍后补一次
@@ -489,6 +501,7 @@ final class PlayerManager: NSObject, ObservableObject {
     }
 
     private func pausePlayback() {
+        cancelTransition()
         player?.pause()
         isPlaying = false
         persistListeningSeconds()
@@ -544,17 +557,19 @@ final class PlayerManager: NSObject, ObservableObject {
         updateNowPlaying()
     }
 
-    private func loadCurrent(resumeAt: Double? = nil, forceKugouStandard: Bool = false) {
+    private struct Handoff {
+        let player: AVPlayer
+        let playback: PrefetchedPlayback
+    }
+
+    private func loadCurrent(resumeAt: Double? = nil, forceKugouStandard: Bool = false, handoff: Handoff? = nil) {
         guard ensurePlaybackAllowed() else { return }
         guard let song = currentSong else { return }
         loadGeneration += 1
         let generation = loadGeneration
 
-        // 这首歌之前已经预解析过（上一首播放时顺手做的）：直接用缓存结果建播放器，不再联网等待。
-        // 只在「自然切到它」时用；手动重切 / 带进度恢复 / 强制酷狗标准音质 都走完整的重新解析。
-        let prefetched: PrefetchedPlayback? = (forceKugouStandard || resumeAt != nil)
-            ? nil
-            : takePrefetchedPlayback(for: song)
+        // 同时移交预热播放器和它对应的解析结果，避免两次检查之间缓存恰好过期。
+        let prefetched = handoff?.playback ?? ((forceKugouStandard || resumeAt != nil) ? nil : cachedPlayback(for: song))
         prefetchedPlayback.removeValue(forKey: song.identityKey)
 
         // —— 以下重置对「命中预解析」和「完整解析」两条路一视同仁 ——
@@ -571,7 +586,12 @@ final class PlayerManager: NSObject, ObservableObject {
         playbackStallWorkItem?.cancel()
         playbackStallWorkItem = nil
         qqThirdPartyFallbackSongKey = nil
-        let initialProgress = max(0, min(resumeAt ?? 0, max(song.duration, 0)))
+        let initialProgress: Double
+        if let elapsed = handoff?.player.currentTime().seconds, elapsed.isFinite {
+            initialProgress = max(0, elapsed)
+        } else {
+            initialProgress = max(0, min(resumeAt ?? 0, max(song.duration, 0)))
+        }
         // 切歌立即暂停旧音频，避免新歌加载期间旧歌继续播放造成“切歌卡住”感
         removeCurrentObservers()
         player?.pause()
@@ -588,17 +608,29 @@ final class PlayerManager: NSObject, ObservableObject {
 
         if let prefetched {
             GlassLogger.shared.log("⚡ 使用预解析地址起播：\(song.name)（省去联网解析）", level: .info)
-            startPlaybackOnMain(
-                song: song,
-                urlString: prefetched.urlString,
-                resolvedThirdParty: prefetched.resolvedThirdParty,
-                qqOfficialBR: prefetched.qqOfficialBR,
-                attemptedQQOfficialBRs: prefetched.attemptedQQOfficialBRs,
-                pluginHeaders: prefetched.pluginHeaders,
-                initialProgress: 0,
-                generation: generation,
-                quality: prefetched.quality
-            )
+            if let continuing = handoff?.player, let url = prefetched.playbackURL {
+                // 已经出声的播放器直接接管，不重新请求地址、seek 或播放开头。
+                GlassLogger.shared.log("智能过渡完成，接续播放进度 \(String(format: "%.2f", initialProgress)) 秒", level: .debug)
+                pluginPlaybackHeaders = prefetched.pluginHeaders
+                setupPlayer(url: url, thirdPartyVIPNotice: prefetched.thirdPartyVIPNotice,
+                            isThirdParty: prefetched.resolvedThirdParty != nil,
+                            thirdPartyQuality: prefetched.resolvedThirdParty?.quality,
+                            qqOfficialBR: prefetched.qqOfficialBR,
+                            attemptedQQOfficialBRs: prefetched.attemptedQQOfficialBRs,
+                            continuing: continuing)
+            } else {
+                startPlaybackOnMain(
+                    song: song,
+                    urlString: prefetched.urlString,
+                    resolvedThirdParty: prefetched.resolvedThirdParty,
+                    qqOfficialBR: prefetched.qqOfficialBR,
+                    attemptedQQOfficialBRs: prefetched.attemptedQQOfficialBRs,
+                    pluginHeaders: prefetched.pluginHeaders,
+                    initialProgress: 0,
+                    generation: generation,
+                    quality: prefetched.quality
+                )
+            }
             return
         }
 
@@ -830,6 +862,60 @@ final class PlayerManager: NSObject, ObservableObject {
         }
     }
 
+    // MARK: - 智能过渡
+
+    func setSmartTransitionEnabled(_ enabled: Bool) {
+        guard smartTransitionEnabled != enabled else { return }
+        smartTransitionEnabled = enabled
+        cancelTransition()
+        GlassEqualizer.shared.setEnergyMeasurement(enabled)
+        applyEqualizerToCurrentItem()
+    }
+
+    private func cancelTransition() {
+        transition?.cancel()
+        transition = nil
+        transitionRequestID = nil
+    }
+
+    /// 只在最后 9 秒创建第二台播放器。时长未知、单曲循环及相邻同曲均保留原播放流程。
+    private func updateTransition(player: AVPlayer, time: Double) {
+        guard let duration = player.currentItem?.duration.seconds,
+              duration.isFinite, duration >= 10, time.isFinite,
+              duration - time <= 9 * rate,
+              playMode != .repeatOne, queue.count > 1, !player.isExternalPlaybackActive,
+              let next = upcomingSong, next.identityKey != currentSong?.identityKey else {
+            if transition != nil { cancelTransition() }
+            return
+        }
+        guard time < duration else { return } // 最后一次进度回调不能抢在结束通知前释放下一首
+        guard let cached = cachedPlayback(for: next), let url = cached.playbackURL else {
+            // 插队、切换音质或长曲目导致缓存失效时，只补一次预解析。
+            if transition != nil { cancelTransition() }
+            if transitionRequestID != next.identityKey {
+                transitionRequestID = next.identityKey
+                schedulePrefetchUpcoming()
+            }
+            return
+        }
+        if transition?.songID != next.identityKey || transition?.resolvedAt != cached.createdAt {
+            cancelTransition()
+            let headers = requestHeaders(for: next, url: url, pluginHeaders: cached.pluginHeaders)
+            transition = SmartTransition(songID: next.identityKey, resolvedAt: cached.createdAt,
+                                         outgoing: player, item: playbackItem(url: url, headers: headers))
+        }
+        transition?.update(duration: duration, remaining: duration - time, rate: rate,
+                           energy: GlassEqualizer.shared.transitionEnergy)
+    }
+
+    private func takeHandoff() -> Handoff? {
+        guard smartTransitionEnabled, let transition, let next = upcomingSong,
+              next.identityKey == transition.songID,
+              let cached = cachedPlayback(for: next), cached.createdAt == transition.resolvedAt,
+              let player = transition.takePlayer() else { return nil }
+        return Handoff(player: player, playback: cached)
+    }
+
     // MARK: - 下一首地址预解析
 
     private func storePrefetchedPlayback(
@@ -855,51 +941,56 @@ final class PlayerManager: NSObject, ObservableObject {
             createdAt: Date()
         )
         // 只保留当前这首 + 下一首，避免队列很长时无限增长
-        if prefetchedPlayback.count > 3 { prefetchedPlayback.removeAll(keepingCapacity: true) }
+        if prefetchedPlayback.count > 3 {
+            let currentID = currentSong?.identityKey
+            prefetchedPlayback = prefetchedPlayback.filter { $0.key == currentID || $0.key == song.identityKey }
+        }
     }
 
     /// 作废全部预解析结果并取消进行中的预解析请求
     private func invalidatePrefetchedPlayback() {
+        cancelTransition()
         prefetchTask?.cancel()
         prefetchTask = nil
         prefetchedPlayback.removeAll()
     }
 
-    /// 取出某首歌的预解析结果；过期或音质设置已变则作废
-    private func takePrefetchedPlayback(for song: Song) -> PrefetchedPlayback? {
-        guard let prefetched = prefetchedPlayback.removeValue(forKey: song.identityKey) else { return nil }
-        guard Date().timeIntervalSince(prefetched.createdAt) < Self.prefetchTTL else { return nil }
-        guard prefetched.quality == GlassAudioQuality.current,
-              prefetched.thirdPartyQuality == ThirdPartyAudioQuality.current else { return nil }
-        guard !DemoMode.isEnabled else { return nil }
-        return prefetched
+    /// 预热和实际播放使用相同的时效、音质和演示模式检查。
+    private func cachedPlayback(for song: Song) -> PrefetchedPlayback? {
+        guard let cached = prefetchedPlayback[song.identityKey],
+              Date().timeIntervalSince(cached.createdAt) < Self.prefetchTTL,
+              cached.quality == GlassAudioQuality.current,
+              cached.thirdPartyQuality == ThirdPartyAudioQuality.current,
+              !DemoMode.isEnabled || cached.playbackURL?.isFileURL == true else { return nil }
+        return cached
     }
 
     /// 队列里的下一首是哪首（按当前播放模式算）
     private var upcomingSong: Song? {
-        guard !queue.isEmpty else { return nil }
-        switch playMode {
-        case .shuffle:
-            guard !playOrder.isEmpty else { return nil }
-            let nextPos = (orderPosition + 1) % playOrder.count
-            let idx = playOrder[nextPos]
-            return queue.indices.contains(idx) ? queue[idx] : nil
-        default:
-            let idx = (currentIndex + 1) % queue.count
-            return queue.indices.contains(idx) ? queue[idx] : nil
-        }
+        guard let step = PlaybackOrder.nextStep(
+            currentIndex: currentIndex, count: queue.count, playMode: playMode,
+            playOrder: playOrder, orderPosition: orderPosition
+        ) else { return nil }
+        return queue[step.index]
     }
 
     /// 当前歌已经稳定起播后调用：静默解析下一首的地址，结果留给下一次切歌直接用
     private func schedulePrefetchUpcoming() {
-        guard !DemoMode.isEnabled else { return }
-        guard let next = upcomingSong, prefetchedPlayback[next.identityKey] == nil else { return }
+        guard let next = upcomingSong, cachedPlayback(for: next) == nil else { return }
+        if DemoMode.isEnabled {
+            guard let url = DemoMode.playbackURL(for: next) else { return }
+            storePrefetchedPlayback(for: next, urlString: url.absoluteString, resolvedThirdParty: nil,
+                                    qqOfficialBR: nil, attemptedQQOfficialBRs: [], pluginHeaders: [:],
+                                    notice: nil, quality: GlassAudioQuality.current,
+                                    thirdPartyQuality: ThirdPartyAudioQuality.current)
+            return
+        }
         let sourceMode = PlaybackPreferences.sourceMode
         let sourcesEnabled = externalSourcesEnabled
         let quality = GlassAudioQuality.current
         let thirdPartyQuality = ThirdPartyAudioQuality.current
         prefetchTask?.cancel()
-        prefetchTask = Task { [weak self] in
+        prefetchTask = Task { @MainActor [weak self] in
             guard let self else { return }
             let resolved = await self.resolvePlaybackOnly(
                 song: next,
@@ -908,7 +999,7 @@ final class PlayerManager: NSObject, ObservableObject {
                 enableUnblock: sourcesEnabled && sourceMode != .official,
                 preferThirdParty: sourceMode == .thirdParty && sourcesEnabled
             )
-            guard !Task.isCancelled else { return }
+            guard !Task.isCancelled, self.upcomingSong?.identityKey == next.identityKey else { return }
             guard resolved.urlString != nil || resolved.resolvedThirdParty != nil else { return }
             // Optional.map 的闭包返回 Optional 时会得到 ??，用 flatMap 压平
             let notice = resolved.resolvedThirdParty.flatMap { self.thirdPartyVIPNotice(for: next, sourceTitle: $0.sourceTitle) }
@@ -1355,6 +1446,41 @@ final class PlayerManager: NSObject, ObservableObject {
         return true
     }
 
+    private func requestHeaders(for song: Song, url: URL, pluginHeaders: [String: String]) -> [String: String] {
+        // QQ CDN 地址需要基础请求头；第三方地址也可能落在
+        // ptqqmusic.gitv.tv / aqqmusic.tc.qq.com 等 QQ CDN 域名。
+        // 这些地址在低系统上如果缺少 Referer/Cookie，常见表现是先进入
+        // playing，随后以 AVFoundation -11849 失败。
+        var playbackHeaders: [String: String] = [:]
+        if isQQAudioHost(url.host) {
+            playbackHeaders = [
+                "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:80.0) Gecko/20100101 Firefox/80.0",
+                "Referer": "https://y.qq.com/",
+            ]
+            let cookie = QQMusicAuth.shared.cookieHeader
+            if !cookie.isEmpty {
+                playbackHeaders["Cookie"] = cookie
+            }
+        } else if url.host?.contains("kugou.com") == true || url.host?.contains("kgimg.com") == true {
+            playbackHeaders = [
+                "User-Agent": "Android15-1070-11440-46-0-DiscoveryDRADProtocol-wifi",
+                "Referer": "https://www.kugou.com/",
+            ]
+            let cookie = KugouMusicAuth.shared.cookieHeader
+            if !cookie.isEmpty { playbackHeaders["Cookie"] = cookie }
+        } else if song.source == .plugin, !pluginHeaders.isEmpty {
+            // 第三方插件提供的地址可能需要 Referer / Cookie / UA
+            playbackHeaders = pluginHeaders
+        }
+        return playbackHeaders
+    }
+
+    private func playbackItem(url: URL, headers: [String: String]) -> AVPlayerItem {
+        guard !headers.isEmpty else { return AVPlayerItem(url: url) }
+        let asset = AVURLAsset(url: url, options: ["AVURLAssetHTTPHeaderFieldsKey": headers])
+        return AVPlayerItem(asset: asset)
+    }
+
     private func setupPlayer(
         url: URL,
         thirdPartyVIPNotice: ThirdPartyVIPNotice? = nil,
@@ -1362,7 +1488,8 @@ final class PlayerManager: NSObject, ObservableObject {
         isThirdParty: Bool = false,
         thirdPartyQuality: ThirdPartyAudioQuality? = nil,
         qqOfficialBR: String? = nil,
-        attemptedQQOfficialBRs: [String] = []
+        attemptedQQOfficialBRs: [String] = [],
+        continuing: AVPlayer? = nil
     ) {
         guard ensurePlaybackAllowed(), let loadedSong = currentSong else { return }
         if isThirdParty {
@@ -1387,52 +1514,14 @@ final class PlayerManager: NSObject, ObservableObject {
         UIApplication.shared.beginReceivingRemoteControlEvents()
         removeCurrentObservers()
         pendingThirdPartyVIPNotice = thirdPartyVIPNotice
-        // QQ CDN 地址需要基础请求头；第三方地址也可能落在
-        // ptqqmusic.gitv.tv / aqqmusic.tc.qq.com 等 QQ CDN 域名。
-        // 这些地址在低系统上如果缺少 Referer/Cookie，常见表现是先进入
-        // playing，随后以 AVFoundation -11849 失败。
-        let item: AVPlayerItem
-        var playbackHeaders: [String: String] = [:]
-        if isQQAudioHost(url.host) {
-            playbackHeaders = [
-                "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:80.0) Gecko/20100101 Firefox/80.0",
-                "Referer": "https://y.qq.com/",
-            ]
-            let cookie = QQMusicAuth.shared.cookieHeader
-            if !cookie.isEmpty {
-                playbackHeaders["Cookie"] = cookie
-            }
-            let asset = AVURLAsset(url: url, options: [
-                "AVURLAssetHTTPHeaderFieldsKey": playbackHeaders
-            ])
-            item = AVPlayerItem(asset: asset)
-        } else if url.host?.contains("kugou.com") == true || url.host?.contains("kgimg.com") == true {
-            playbackHeaders = [
-                "User-Agent": "Android15-1070-11440-46-0-DiscoveryDRADProtocol-wifi",
-                "Referer": "https://www.kugou.com/",
-            ]
-            let cookie = KugouMusicAuth.shared.cookieHeader
-            if !cookie.isEmpty { playbackHeaders["Cookie"] = cookie }
-            let asset = AVURLAsset(url: url, options: [
-                "AVURLAssetHTTPHeaderFieldsKey": playbackHeaders
-            ])
-            item = AVPlayerItem(asset: asset)
-        } else if currentSong?.source == .plugin, !pluginPlaybackHeaders.isEmpty {
-            // 第三方插件提供的地址可能需要 Referer / Cookie / UA
-            playbackHeaders = pluginPlaybackHeaders
-            let asset = AVURLAsset(url: url, options: [
-                "AVURLAssetHTTPHeaderFieldsKey": playbackHeaders
-            ])
-            item = AVPlayerItem(asset: asset)
-        } else {
-            item = AVPlayerItem(url: url)
-        }
+        let playbackHeaders = requestHeaders(for: loadedSong, url: url, pluginHeaders: pluginPlaybackHeaders)
+        let item = continuing?.currentItem ?? playbackItem(url: url, headers: playbackHeaders)
         let headerKeys = playbackHeaders.keys.sorted().joined(separator: ",")
         GlassLogger.shared.log(
             "AVPlayer 准备播放：\(currentSong?.name ?? "?")｜URL=\(playbackURLSummary(url))｜第三方=\(isThirdParty ? "是" : "否")｜headers=\(playbackHeaders.isEmpty ? "未添加" : "已添加")｜headerKeys=\(headerKeys.isEmpty ? "无" : headerKeys)",
             level: .debug
         )
-        let player = AVPlayer(playerItem: item)
+        let player = continuing ?? AVPlayer(playerItem: item)
         // QQ CDN 返回的首包较小，避免 AVPlayer 为了预缓冲过久而表现为
         // “点击后没反应”；真正不可播放时仍由 item 失败回调触发音质降级。
         player.automaticallyWaitsToMinimizeStalling = false
@@ -1442,6 +1531,7 @@ final class PlayerManager: NSObject, ObservableObject {
         }
         player.rate = Float(rate)
         self.player = player
+        GlassEqualizer.shared.setEnergyMeasurement(smartTransitionEnabled)
         configureEqualizer(for: item)
         playbackConfirmed = false
         itemStatusObserver = item.observe(\.status, options: [.new]) { [weak self] item, _ in
@@ -1465,7 +1555,7 @@ final class PlayerManager: NSObject, ObservableObject {
                 self.finishUnrecoverablePlaybackFailure(song: loadedSong, reason: "AVPlayerItem 加载失败")
             }
         }
-        timeControlStatusObserver = player.observe(\.timeControlStatus, options: [.new]) { [weak self] player, _ in
+        timeControlStatusObserver = player.observe(\.timeControlStatus, options: [.initial, .new]) { [weak self] player, _ in
             guard let self else { return }
             self.performOnMain { [weak self] in
                 guard let self, self.player === player else { return }
@@ -1474,6 +1564,10 @@ final class PlayerManager: NSObject, ObservableObject {
                     self.isPlaying = true
                     self.updateNowPlaying()
                 } else if controlStatus == .paused, self.isPlaying {
+                    // 系统也可能主动暂停；自然结束的暂停要让结束通知接管已预热的播放器。
+                    if item.duration.seconds - player.currentTime().seconds > 0.1 {
+                        self.cancelTransition()
+                    }
                     self.isPlaying = false
                     self.updateNowPlaying()
                 }
@@ -1482,6 +1576,7 @@ final class PlayerManager: NSObject, ObservableObject {
                     self.persistListeningSeconds()
                 }
                 if player.timeControlStatus == .waitingToPlayAtSpecifiedRate {
+                    self.cancelTransition()
                     self.isBuffering = true
                     self.playbackStallWorkItem?.cancel()
                     let stall = DispatchWorkItem { [weak self, weak player, weak item] in
@@ -1593,14 +1688,18 @@ final class PlayerManager: NSObject, ObservableObject {
             if waiting != self.isBuffering {
                 self.isBuffering = waiting
             }
+            if self.smartTransitionEnabled, player.timeControlStatus == .playing {
+                self.updateTransition(player: player, time: time.seconds)
+            }
         }
         endObserver = NotificationCenter.default.addObserver(forName: .AVPlayerItemDidPlayToEndTime, object: item, queue: .main) { [weak self, weak player] _ in
             guard let self, let player, self.player === player else { return }
             if self.playMode == .repeatOne {
                 self.restartCurrent()
             } else {
+                let handoff = self.takeHandoff()
                 self.advance()
-                self.loadCurrent()
+                self.loadCurrent(handoff: handoff)
             }
         }
         failureObserver = NotificationCenter.default.addObserver(forName: .AVPlayerItemFailedToPlayToEndTime, object: item, queue: .main) { [weak self] _ in
@@ -1639,6 +1738,7 @@ final class PlayerManager: NSObject, ObservableObject {
         reason: String,
         message: String? = nil
     ) {
+        cancelTransition()
         loadFailed = true
         isBuffering = false
         isPlaying = false
@@ -1830,6 +1930,7 @@ final class PlayerManager: NSObject, ObservableObject {
     }
 
     private func removeCurrentObservers() {
+        cancelTransition()
         if let timeObserver {
             player?.removeTimeObserver(timeObserver)
         }
@@ -1864,7 +1965,7 @@ final class PlayerManager: NSObject, ObservableObject {
     }
 
     private func configureEqualizer(for item: AVPlayerItem) {
-        guard GlassEqualizer.shared.isEnabled else {
+        guard GlassEqualizer.shared.isEnabled || smartTransitionEnabled else {
             item.audioMix = nil
             return
         }
@@ -1882,8 +1983,8 @@ final class PlayerManager: NSObject, ObservableObject {
                 guard let self,
                       let item,
                       self.player?.currentItem === item,
-                      GlassEqualizer.shared.isEnabled else { return }
-                GlassLogger.shared.log("均衡器：已把音频处理 mix 应用到当前曲目（preamp=\(GlassEqualizer.shared.preampGain)dB）", level: .info)
+                      GlassEqualizer.shared.isEnabled || self.smartTransitionEnabled else { return }
+                GlassLogger.shared.log("音频处理已启用（preamp=\(GlassEqualizer.shared.preampGain)dB）", level: .info)
                 item.audioMix = mix
             }
         }
@@ -2041,6 +2142,7 @@ final class PlayerManager: NSObject, ObservableObject {
             return
         }
         GlassLogger.shared.log("输出设备变化：reason=\(notification.userInfo?[AVAudioSessionRouteChangeReasonKey] as? Int ?? -1) isPlaying=\(isPlaying) status=\(player?.timeControlStatus.rawValue ?? -1)｜\(Self.audioSessionSummary())", level: .info)
+        cancelTransition()
         sessionConfigured = false
         configureAudioSession()
         if isPlaying, player?.timeControlStatus != .playing {
@@ -2112,6 +2214,7 @@ final class PlayerManager: NSObject, ObservableObject {
             DispatchQueue.main.async { [weak self] in self?.handleMediaServicesReset(notification) }
             return
         }
+        cancelTransition()
         sessionConfigured = false
         configureAudioSession()
         if isPlaying, let player, player.timeControlStatus != .playing {
@@ -2146,6 +2249,7 @@ final class PlayerManager: NSObject, ObservableObject {
         GlassLogger.shared.log("音频中断：\(type == .began ? "开始" : "结束") isPlaying=\(isPlaying) status=\(player?.timeControlStatus.rawValue ?? -1)", level: .info)
         switch type {
         case .began:
+            cancelTransition()
             wasPlayingBeforeInterruption = isPlaying
             // 开启「与其他音频同时播放」时，不被其他 App 音频中断，保持继续播放
             guard !mixesWithOthers else { return }
@@ -2454,10 +2558,7 @@ final class PlayerManager: NSObject, ObservableObject {
             guard let self else { return .commandFailed }
             self.performOnMain { [weak self] in
                 guard let self else { return }
-                self.player?.pause()
-                self.isPlaying = false
-                self.persistListeningSeconds()
-                self.updateNowPlaying()
+                self.pausePlayback()
             }
             return .success
         }

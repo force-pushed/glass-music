@@ -15,8 +15,7 @@ struct PlayerView: View {
     @Binding var isPresented: Bool
 
     @State private var lyrics: [LyricLine] = []
-    @State private var showLyrics = false
-    @AppStorage("glass.player.lastLyricsPage") private var lastLyricsPage = false
+    @AppStorage("glass.player.lastLyricsPage") private var showLyrics = false
     @State private var showQueue = false
     @State private var showSleepTimer = false
     @State private var showAddToPlaylist = false
@@ -41,7 +40,6 @@ struct PlayerView: View {
     @AppStorage("glass.djVisual") private var djVisualEnabled = false
     @AppStorage("glass.djVisualIntensity") private var djVisualIntensity = 0.8
     @State private var dominantColor: RGBColor?
-    @Namespace private var coverNS
     @AppStorage("glass.lyricFontSize") private var lyricFontSize = 17
     @AppStorage("glass.lyricColor") private var lyricColorRaw = "accent"
     @AppStorage("glass.lyricDimColor") private var lyricDimColorRaw = "dim"
@@ -90,8 +88,6 @@ struct PlayerView: View {
     @AppStorage("glass.circularCoverSpin") private var circularCoverSpin = true
     /// 歌词自定义发光颜色（留空跟随当前行颜色 / 封面取色）
     @AppStorage("glass.lyricGlowColorRaw") private var lyricGlowColorRaw = ""
-    /// 侧边滑动切歌（抖音式刷视频交互，默认开启）
-    @AppStorage("glass.swipeSwitchSong") private var swipeSwitchSong = true
     /// 歌词模糊控制：起始距离（距当前行几行开始模糊）+ 模糊强度（0 = 关闭）
     @AppStorage("glass.lyricBlurStart") private var lyricBlurStart = 1
     @AppStorage("glass.lyricBlurAmount") private var lyricBlurAmount = 1.1
@@ -122,14 +118,6 @@ struct PlayerView: View {
     @AppStorage("glass.appleMusic.wallpaperBlur") private var appleWallpaperBlur = 14.0
     @AppStorage("glass.showSongVIPBadge") private var showSongVIPBadge = true
     @AppStorage("glass.appleMusic.showLyricPreview") private var appleShowLyricPreview = true
-    /// 侧边滑动手势当前位移（刷视频式切歌过渡）
-    @State private var swipeOffset: CGFloat = 0
-    @State private var coverDrag: CGSize = .zero
-    @State private var coverSwitchPulse = false
-    @State private var animatedSongKey = ""
-    @State private var swipeTask: Task<Void, Never>?
-    @State private var coverPulseTask: Task<Void, Never>?
-
     private var song: Song? { player.currentSong }
     private let rateOptions: [Double] = [0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0]
 
@@ -306,7 +294,7 @@ struct PlayerView: View {
 
     // 只暂停装饰动画，音频、歌词同步和拖动进度不受影响。
     private var playerVisualsActive: Bool {
-        player.isPlaying && scenePhase == .active && !showPlayerSettings && !showQueue && !showComments
+        !reduceMotion && player.isPlaying && scenePhase == .active && !showPlayerSettings && !showQueue && !showComments
             && thermalState != .serious && thermalState != .critical
     }
 
@@ -317,7 +305,7 @@ struct PlayerView: View {
         lyricsShownBeforeSettings = showLyrics
         // 日志证实设置能传到播放页，但封面页看不到歌词类设置的变化：设置期间切到歌词页做预览
         if song != nil, !showLyrics {
-            withAnimation(.easeInOut(duration: 0.22)) { showLyrics = true }
+            showLyrics = true
         }
         withAnimation(.spring(response: 0.42, dampingFraction: 0.86, blendDuration: 0.08)) {
             showPlayerSettings = true
@@ -335,7 +323,7 @@ struct PlayerView: View {
         guard let previous = lyricsShownBeforeSettings else { return }
         lyricsShownBeforeSettings = nil
         if showLyrics != previous {
-            withAnimation(.easeInOut(duration: 0.22)) { showLyrics = previous }
+            showLyrics = previous
         }
     }
 
@@ -552,29 +540,12 @@ struct PlayerView: View {
             }
         }
         .task(id: song?.identityKey) {
-            let songKey = song?.identityKey ?? ""
             dominantColor = nil
-            await MainActor.run {
-                coverDrag = .zero
-                vinylFocusedLyricIndex = nil
-                vinylIsDraggingLyrics = false
-                vinylLyricsViewportHeight = 0
-                vinylLyricsResumeTask?.cancel()
-                vinylLyricsResumeTask = nil
-                coverPulseTask?.cancel()
-                let shouldPulse = !reduceMotion && !animatedSongKey.isEmpty && animatedSongKey != songKey
-                animatedSongKey = songKey
-                coverSwitchPulse = shouldPulse
-                if shouldPulse {
-                    coverPulseTask = Task { @MainActor in
-                        do { try await Task.sleep(nanoseconds: 180_000_000) } catch { return }
-                        guard !Task.isCancelled else { return }
-                        withAnimation(.easeOut(duration: 0.20)) {
-                            coverSwitchPulse = false
-                        }
-                    }
-                }
-            }
+            vinylFocusedLyricIndex = nil
+            vinylIsDraggingLyrics = false
+            vinylLyricsViewportHeight = 0
+            vinylLyricsResumeTask?.cancel()
+            vinylLyricsResumeTask = nil
             await loadLyrics()
             guard !Task.isCancelled else { return }
             await extractCoverPalette()
@@ -589,21 +560,9 @@ struct PlayerView: View {
         .onDisappear {
             // 播放页被移除时兜底恢复进度发布，避免设置面板还开着时进度一直不刷新
             player.suppressProgressPublishing = false
-            resetSwipe()
-            coverPulseTask?.cancel()
-            coverPulseTask = nil
-            coverSwitchPulse = false
         }
         .transaction { transaction in
             if reduceMotion { transaction.disablesAnimations = true }
-        }
-        .onChange(of: scenePhase) { phase in
-            if phase != .active {
-                resetSwipe()
-                coverPulseTask?.cancel()
-                coverPulseTask = nil
-                coverSwitchPulse = false
-            }
         }
         // 诊断：设置页改动是否传到播放页（用户反馈「播放器设置全部失效」时看这条日志）
         .onChange(of: lyricFontSize) { value in GlassLogger.shared.log("播放页收到设置：歌词字体=\(value)", level: .info) }
@@ -614,7 +573,6 @@ struct PlayerView: View {
             thermalState = ProcessInfo.processInfo.thermalState
             lowPowerMode = ProcessInfo.processInfo.isLowPowerModeEnabled
             layoutPart = PlayerLayoutPart(rawValue: layoutPartRaw) ?? .progress
-            showLyrics = lastLyricsPage
             if let path = LyricBackgroundStore.restoreFromBackup(), lyricBackgroundImagePath != path {
                 lyricBackgroundImagePath = path
             }
@@ -629,9 +587,6 @@ struct PlayerView: View {
                     }
                 }
             }
-        }
-        .onChange(of: showLyrics) { newValue in
-            lastLyricsPage = newValue
         }
         .onChange(of: layoutPartRaw) { rawValue in
             layoutPart = PlayerLayoutPart(rawValue: rawValue) ?? .progress
@@ -789,6 +744,7 @@ struct PlayerView: View {
                     .clipShape(Circle())
             }
             .buttonStyle(GlassPressButtonStyle())
+            .accessibilityIdentifier("player-close")
             .modifier(Layoutable(part: .topBack, enabled: layoutMode, data: $layoutData))
 
             Spacer(minLength: 0)
@@ -966,44 +922,30 @@ struct PlayerView: View {
 
     @ViewBuilder
     private func content(geo: GeometryProxy) -> some View {
-        ZStack {
-            if song == nil {
-                placeholderView
-            } else if coverPlayerStyle == .vinyl {
-                // 黑胶布局参考 kumone 的 Now Playing / Vinyl 页面结构，保留 Glass 自己的控制逻辑。
-                if showLyrics {
-                    vinylLyricsPanel(geo: geo)
-                        .transition(.opacity)
-                } else {
-                    vinylAlbumPanel(geo: geo)
-                        .transition(.opacity)
-                }
-            } else if showLyrics {
-                lyricsPanel(geo: geo)
-                    .transition(.opacity)
-            } else {
-                albumPanel(geo: geo)
-                    .transition(.opacity)
+        if song == nil {
+            placeholderView
+        } else if coverPlayerStyle == .vinyl {
+            PlayerPages(showLyrics: showLyrics) {
+                vinylAlbumPanel(geo: geo)
+            } lyrics: {
+                vinylLyricsPanel(geo: geo)
             }
+        } else {
+            let size = coverSize(in: geo)
+            PlayerPages(showLyrics: showLyrics) {
+                classicAlbumPanel(geo: geo)
+            } lyrics: {
+                lyricsPanel(geo: geo)
+            }
+            .modifier(PlayerArtwork(showLyrics: showLyrics, size: size) {
+                classicArtwork(size: size)
+            })
+            .modifier(PlayerTrackSwipe(enabled: !showLyrics && !layoutMode))
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .animation(.easeInOut(duration: 0.22), value: showLyrics)
     }
 
-    /// 封面尺寸：固定算法，与布局时序无关
     private func coverSize(in geo: GeometryProxy) -> CGFloat {
         min(280, min(geo.size.width * 0.60, geo.size.height * 0.44))
-    }
-
-    /// 专辑模式：封面居中 + 歌名/歌手 + 轻点提示（VStack 自动居中）
-    @ViewBuilder
-    private func albumPanel(geo: GeometryProxy) -> some View {
-        switch coverPlayerStyle {
-        case .classic, .appleMusic:
-            classicAlbumPanel(geo: geo)
-        case .vinyl:
-            vinylAlbumPanel(geo: geo)
-        }
     }
 
     private func vinylAlbumPanel(geo: GeometryProxy) -> some View {
@@ -1022,9 +964,7 @@ struct PlayerView: View {
                 frameInterval: rotationFrameInterval,
                 trackId: song?.identityKey,
                 size: size,
-                onTap: { toggleLyrics() },
-                onNextTrack: { player.next() },
-                onPreviousTrack: { player.previous() }
+                onTap: { toggleLyrics() }
             )
 
             if showPreview {
@@ -1241,7 +1181,6 @@ struct PlayerView: View {
     private var vinylLyricsHeader: some View {
         HStack(spacing: 12) {
             Button {
-                GlassHaptics.tap()
                 toggleLyrics()
             } label: {
                 CoverImage(url: song?.coverURL, size: 48, cornerRadius: 10)
@@ -1447,9 +1386,25 @@ struct PlayerView: View {
         .allowsHitTesting(false)
     }
 
+    private func classicArtwork(size: CGFloat) -> some View {
+        let radius = circularCover ? size / 2 : min(24, size * 0.08)
+        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        return CoverImage(url: song?.coverURL, size: size, cornerRadius: radius,
+                          emptyHint: player.isBuffering ? "等待开始播放…" : nil)
+            .modifier(CoverSpin(frameInterval: rotationFrameInterval,
+                                enabled: circularCover && circularCoverSpin && !reduceMotion,
+                                isPlaying: playerVisualsActive))
+            .overlay { shape.strokeBorder(.white.opacity(0.28), lineWidth: 1) }
+            .overlay {
+                shape.fill(LinearGradient(colors: [.white.opacity(0.28), .white.opacity(0.03), .clear],
+                                          startPoint: .top, endPoint: .center))
+            }
+            .clipShape(shape)
+            .shadow(color: .black.opacity(0.38), radius: 24, y: 12)
+    }
+
     private func classicAlbumPanel(geo: GeometryProxy) -> some View {
         let size = coverSize(in: geo)
-        let coverRadius: CGFloat = circularCover ? size / 2 : min(24, size * 0.08)
         return VStack(spacing: 12) {
             Spacer(minLength: 0)
 
@@ -1486,53 +1441,16 @@ struct PlayerView: View {
                         }
                     .allowsHitTesting(false)
 
-                    // 封面（静态）
-                    CoverImage(url: song?.coverURL, size: size, cornerRadius: coverRadius, emptyHint: player.isBuffering ? "等待开始播放…" : nil)
-                        .matchedGeometryEffect(id: "playerCover", in: coverNS)
-                        .id(song?.identityKey ?? "empty-cover")
-                        .modifier(CoverSpin(frameInterval: rotationFrameInterval, enabled: circularCover && circularCoverSpin, isPlaying: playerVisualsActive))
-                        .overlay {
-                            RoundedRectangle(cornerRadius: coverRadius, style: .continuous)
-                                .strokeBorder(.white.opacity(0.28), lineWidth: 1)
-                        }
-                        .overlay {
-                            // 顶部玻璃反光
-                            RoundedRectangle(cornerRadius: coverRadius, style: .continuous)
-                                .fill(
-                                    LinearGradient(
-                                        colors: [.white.opacity(0.28), .white.opacity(0.03), .clear],
-                                        startPoint: .top, endPoint: .center
-                                    )
-                                )
-                        }
-                        .clipShape(RoundedRectangle(cornerRadius: coverRadius, style: .continuous))
-                        .shadow(color: .black.opacity(0.38), radius: 24, y: 12)
-                        .scaleEffect(coverSwitchPulse ? 0.94 : 1)
-                        .blur(radius: coverSwitchPulse ? 2 : 0)
-                        .rotation3DEffect(.degrees(Double(coverDrag.height / -18)), axis: (x: 1, y: 0, z: 0), perspective: 0.55)
-                        .rotation3DEffect(.degrees(Double(coverDrag.width / 18)), axis: (x: 0, y: 1, z: 0), perspective: 0.55)
-                        .offset(x: coverDrag.width * 0.05, y: coverDrag.height * 0.05)
-                        .animation(.spring(response: 0.34, dampingFraction: 0.86), value: coverDrag)
-                        .animation(.easeOut(duration: 0.24), value: coverSwitchPulse)
+                    Color.clear
+                        .frame(width: size, height: size)
+                        .artworkSlot(lyrics: false)
                 }
                 .frame(width: size * 1.10, height: size * 1.10)
-                .gesture(
-                    DragGesture(minimumDistance: 15)
-                        .onChanged { value in
-                            guard swipeSwitchSong, swipeTask == nil, !isSwipeFromScreenEdge(value) else { return }
-                            coverDrag = value.translation
-                            let x = value.translation.width
-                            if abs(x) > abs(value.translation.height) {
-                                swipeOffset = x
-                            }
-                        }
-                        .onEnded { value in
-                            guard !isSwipeFromScreenEdge(value) else { return }
-                            handleSwipeEnd(horizontal: value.translation.width)
-                        }
-                )
+                .contentShape(Rectangle())
             }
             .buttonStyle(GlassPressButtonStyle(scale: 0.96))
+            .accessibilityLabel("显示歌词")
+            .accessibilityIdentifier("player-artwork")
             .modifier(Layoutable(part: .cover, enabled: layoutMode, data: $layoutData))
 
             VStack(spacing: 6) {
@@ -1576,257 +1494,8 @@ struct PlayerView: View {
         }
         .padding(.bottom, deckInset + geo.safeAreaInsets.bottom)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        // 左右滑动切歌：左滑下一首、右滑上一首，仅响应横向手势。
-        // 使用 .gesture 与封面点击互斥：拖动时不会误触点击封面。
-        .offset(x: swipeOffset)
-        .opacity(CGFloat(1) - min(abs(swipeOffset) / CGFloat(260), CGFloat(0.35)))
-        .gesture(
-            DragGesture(minimumDistance: 15)
-                .onChanged { value in
-                    guard swipeSwitchSong, swipeTask == nil, !isSwipeFromScreenEdge(value) else { return }
-                    coverDrag = value.translation
-                    let x = value.translation.width
-                    if abs(x) > abs(value.translation.height) {
-                        swipeOffset = x
-                    }
-                }
-                .onEnded { value in
-                    guard !isSwipeFromScreenEdge(value) else { return }
-                    handleSwipeEnd(horizontal: value.translation.width)
-                }
-        )
-    }
-
-    #if false
-    private func controlPanelAlbumPanel(geo: GeometryProxy) -> some View {
-        let panelWidth = min(geo.size.width - 54, 392)
-        let panelHeight = min(max(398, geo.size.height * 0.54), 486)
-        let coverHeight = min(panelHeight * 0.40, 188)
-        let corner: CGFloat = 28
-
-        return VStack(spacing: 0) {
-            Spacer(minLength: 10)
-
-            VStack(spacing: 12) {
-                Button {
-                    toggleLyrics()
-                } label: {
-                    ZStack(alignment: .bottomLeading) {
-                        CoverImage(
-                            url: song?.coverURL,
-                            size: panelWidth - 28,
-                            cornerRadius: 24,
-                            emptyHint: player.isBuffering ? "等待开始播放…" : nil
-                        )
-                        .frame(width: panelWidth - 28, height: coverHeight)
-                        .clipped()
-                        .modifier(CoverSpin(frameInterval: rotationFrameInterval, enabled: circularCover && circularCoverSpin, isPlaying: playerVisualsActive))
-                        .scaleEffect(coverSwitchPulse ? 0.96 : 1)
-                        .blur(radius: coverSwitchPulse ? 1.5 : 0)
-                        .rotation3DEffect(.degrees(Double(coverDrag.height / -24)), axis: (x: 1, y: 0, z: 0), perspective: 0.45)
-                        .rotation3DEffect(.degrees(Double(coverDrag.width / 24)), axis: (x: 0, y: 1, z: 0), perspective: 0.45)
-                        .animation(.spring(response: 0.34, dampingFraction: 0.86), value: coverDrag)
-                        .animation(.easeOut(duration: 0.24), value: coverSwitchPulse)
-
-                        LinearGradient(
-                            colors: [.clear, .black.opacity(0.54)],
-                            startPoint: .center,
-                            endPoint: .bottom
-                        )
-                        .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-
-                        HStack(spacing: 8) {
-                            Image(systemName: player.isPlaying ? "waveform" : "pause.fill")
-                                .font(.system(size: 12, weight: .semibold))
-                            Text(player.isPlaying ? "正在播放" : "已暂停")
-                                .font(GlassFont.appFont(12, .semibold))
-                        }
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 7)
-                        .background(.black.opacity(0.28), in: Capsule())
-                        .padding(12)
-                    }
-                    .frame(width: panelWidth - 28, height: coverHeight)
-                    .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-                    .overlay {
-                        RoundedRectangle(cornerRadius: 24, style: .continuous)
-                            .strokeBorder(.white.opacity(0.20), lineWidth: 1)
-                    }
-                    .shadow(color: palette.accent.opacity(0.28), radius: 20, y: 10)
-                }
-                .buttonStyle(GlassPressButtonStyle(scale: 0.965))
-                .gesture(
-                    DragGesture(minimumDistance: 15)
-                        .onChanged { value in
-                            guard swipeSwitchSong, swipeTask == nil, !isSwipeFromScreenEdge(value) else { return }
-                            coverDrag = value.translation
-                            let x = value.translation.width
-                            if abs(x) > abs(value.translation.height) {
-                                swipeOffset = x
-                            }
-                        }
-                        .onEnded { value in
-                            guard !isSwipeFromScreenEdge(value) else { return }
-                            handleSwipeEnd(horizontal: value.translation.width)
-                        }
-                )
-                .modifier(Layoutable(part: .controlCenterCover, enabled: layoutMode, data: $layoutData))
-
-                VStack(spacing: 4) {
-                    Text(song?.name ?? "未在播放")
-                        .font(GlassFont.appFont(20, .bold))
-                        .foregroundStyle(albumTitleForeground)
-                        .lineLimit(2)
-                        .minimumScaleFactor(0.58)
-                        .multilineTextAlignment(.center)
-                        .shadow(color: albumGlow(albumTitleColor, strong: true), radius: albumTextGlow ? 10 : 0, y: 2)
-                    Text(subtitle)
-                        .font(GlassFont.appFont(13, .medium))
-                        .foregroundStyle(albumArtistForeground)
-                        .lineLimit(1)
-                        .truncationMode(.tail)
-                        .shadow(color: albumGlow(albumArtistColor), radius: albumTextGlow ? 7 : 0, y: 1)
-                        .contentShape(Rectangle())
-                        .onTapGesture { openArtistHome() }
-                }
-                .padding(.horizontal, 18)
-                .modifier(Layoutable(part: .controlCenterTitle, enabled: layoutMode, data: $layoutData))
-
-                controlPanelLyricPreview
-                    .modifier(Layoutable(part: .controlCenterLyric, enabled: layoutMode, data: $layoutData))
-
-                HStack(spacing: 12) {
-                    controlPanelAction(icon: favorites.isLiked(song) ? "heart.fill" : "heart", title: "收藏", active: favorites.isLiked(song)) {
-                        if let song {
-                            Task { _ = await favorites.toggle(song) }
-                        }
-                    }
-                    controlPanelAction(icon: "text.bubble", title: "评论") {
-                        showComments = true
-                    }
-                    if downloadFeatureUnlocked {
-                        controlPanelAction(icon: "arrow.down.circle", title: "下载") {
-                            showDownloadPicker = true
-                        }
-                    }
-                    controlPanelAction(icon: "ellipsis", title: "更多") {
-                        withAnimation(.spring(response: 0.3, dampingFraction: 0.86)) {
-                            showMoreActions = true
-                        }
-                    }
-                }
-                .padding(.horizontal, 14)
-                .modifier(Layoutable(part: .controlCenterActions, enabled: layoutMode, data: $layoutData))
-            }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 14)
-            .frame(width: panelWidth, height: panelHeight, alignment: .top)
-            .background {
-                controlPanelSurface(corner: corner)
-            }
-            .shadow(color: .black.opacity(colorScheme == .dark ? 0.34 : 0.18), radius: 28, y: 14)
-            .modifier(Layoutable(part: .controlCenter, enabled: layoutMode, data: $layoutData))
-
-            Spacer(minLength: 8)
-        }
-        .padding(.bottom, deckInset + geo.safeAreaInsets.bottom)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .offset(x: swipeOffset)
-        .opacity(1 - min(abs(swipeOffset) / 260, 0.35))
-        .gesture(
-            DragGesture(minimumDistance: 15)
-                .onChanged { value in
-                    guard swipeSwitchSong, swipeTask == nil, !isSwipeFromScreenEdge(value) else { return }
-                    coverDrag = value.translation
-                    let x = value.translation.width
-                    if abs(x) > abs(value.translation.height) {
-                        swipeOffset = x
-                    }
-                }
-                .onEnded { value in
-                    guard !isSwipeFromScreenEdge(value) else { return }
-                    handleSwipeEnd(horizontal: value.translation.width)
-                }
-        )
-    }
-
-    private func controlPanelSurface(corner: CGFloat) -> some View {
-        let shape = RoundedRectangle(cornerRadius: corner, style: .continuous)
-        return ZStack {
-            GlassPane(shape: shape)
-            shape
-                .fill(
-                    LinearGradient(
-                        colors: [
-                            palette.accent.opacity(colorScheme == .dark ? 0.24 : 0.18),
-                            Color.white.opacity(colorScheme == .dark ? 0.08 : 0.28),
-                            palette.secondary.opacity(colorScheme == .dark ? 0.12 : 0.10),
-                        ],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    )
-                )
-            shape
-                .strokeBorder(.white.opacity(colorScheme == .dark ? 0.24 : 0.38), lineWidth: 0.9)
-            shape
-                .strokeBorder(palette.accent.opacity(0.18), lineWidth: 1.4)
-                .blur(radius: 0.4)
-        }
-    }
-
-    private var controlPanelLyricPreview: some View {
-        let rows = lyricPreviewRows
-        return VStack(spacing: 5) {
-            if rows.isEmpty {
-                Text("暂无歌词，点击封面查看完整歌词")
-                    .font(GlassFont.appFont(12, .medium))
-                    .foregroundStyle(albumPreviewDimForeground)
-                    .lineLimit(1)
-            } else {
-                ForEach(Array(rows.prefix(3).enumerated()), id: \.offset) { _, item in
-                    Text(item.text)
-                        .font(GlassFont.appFont(item.isCurrent ? 14 : 12, item.isCurrent ? .bold : .regular))
-                        .foregroundStyle(item.isCurrent ? albumPreviewForeground : albumPreviewDimForeground)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.72)
-                        .frame(maxWidth: .infinity)
-                        .scaleEffect(item.isCurrent ? 1.02 : 0.96)
-                        .shadow(color: albumGlow(item.isCurrent ? albumPreviewLyricColor : albumPreviewDimColor), radius: albumTextGlow && item.isCurrent ? 8 : 0, y: 1)
-                        .animation(.easeInOut(duration: 0.18), value: item.isCurrent)
-                }
-            }
-        }
-        .frame(height: 58)
-        .padding(.horizontal, 18)
         .contentShape(Rectangle())
-        .onTapGesture { toggleLyrics() }
     }
-
-    private func controlPanelAction(icon: String, title: String, active: Bool = false, action: @escaping () -> Void) -> some View {
-        Button {
-            GlassHaptics.tap()
-            action()
-        } label: {
-            VStack(spacing: 5) {
-                Image(systemName: icon)
-                    .font(.system(size: 14, weight: .semibold))
-                    .frame(width: 30, height: 30)
-                    .background(
-                        Circle()
-                            .fill(active ? controlAccent.opacity(0.24) : Color.white.opacity(0.08))
-                    )
-                Text(title)
-                    .font(GlassFont.appFont(10, .semibold))
-                    .lineLimit(1)
-            }
-            .foregroundStyle(active ? controlAccent : albumPreviewDimColor)
-            .frame(maxWidth: .infinity)
-        }
-        .buttonStyle(GlassPressButtonStyle(scale: 0.92))
-    }
-
-    #endif
 
     /// 封面下歌词阅览：最多 5 行，跟随当前播放行自动滚动预览
     private var lyricPreviewBox: some View {
@@ -1895,15 +1564,14 @@ struct PlayerView: View {
                 Button {
                     toggleLyrics()
                 } label: {
-                    CoverImage(url: song?.coverURL, size: 48, cornerRadius: circularCover ? 24 : 12)
-                        .matchedGeometryEffect(id: "playerCover", in: coverNS)
-                        .modifier(CoverSpin(frameInterval: rotationFrameInterval, enabled: circularCover && circularCoverSpin, isPlaying: playerVisualsActive))
-                        .overlay {
-                            RoundedRectangle(cornerRadius: circularCover ? 24 : 12, style: .continuous)
-                                .strokeBorder(.white.opacity(0.2), lineWidth: 1)
-                        }
+                    Color.clear
+                        .frame(width: 48, height: 48)
+                        .contentShape(Rectangle())
+                        .artworkSlot(lyrics: true)
                 }
                 .buttonStyle(GlassPressButtonStyle(scale: 0.9))
+                .accessibilityLabel("返回封面")
+                .accessibilityIdentifier("lyrics-artwork")
 
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 5) {
@@ -2900,88 +2568,11 @@ struct PlayerView: View {
 
     private func toggleLyrics() {
         GlassHaptics.tap()
-        withAnimation(.easeInOut(duration: 0.22)) {
-            showLyrics.toggle()
-        }
+        showLyrics.toggle()
     }
 
     private func closePlayer() {
-        GlassSlideBackTransition.perform {
-            isPresented = false
-        }
-    }
-
-    /// 从屏幕左右边缘起手的手势交给“滑动返回”，避免同时切歌与关闭播放页
-    private func isSwipeFromScreenEdge(_ value: DragGesture.Value) -> Bool {
-        let width = UIScreen.main.bounds.width
-        return value.startLocation.x < 48 || value.startLocation.x > width - 48
-    }
-
-    /// 左右切歌：松手后旧封面沿手势方向飞出，新封面从对侧滑入（左滑下一首，右滑上一首）。
-    private func handleSwipeEnd(horizontal: CGFloat) {
-        guard swipeSwitchSong, swipeTask == nil else { return }
-        let x = horizontal
-        if x < -70 {
-            GlassHaptics.tap()
-            coverDrag = .zero
-            flySwipe(direction: -1)
-        } else if x > 70 {
-            GlassHaptics.tap()
-            coverDrag = .zero
-            flySwipe(direction: 1)
-        } else {
-            withAnimation(.spring(response: 0.32, dampingFraction: 0.82)) {
-                swipeOffset = 0
-                coverDrag = .zero
-            }
-        }
-    }
-
-    private func flySwipe(direction: CGFloat) {
-        guard !reduceMotion else {
-            if direction < 0 { player.next() } else { player.previous() }
-            resetSwipe()
-            return
-        }
-        guard let startSongKey = song?.identityKey else {
-            resetSwipe()
-            return
-        }
-        let flyOut: CGFloat = direction * 560
-        let flyIn: CGFloat = -direction * 560
-        swipeTask?.cancel()
-        // 1) 当前封面继续向滑动方向飞出
-        withAnimation(.easeIn(duration: 0.17)) { swipeOffset = flyOut }
-        // 2) 飞出后立即切歌，并把新封面放到对侧屏幕外，再滑回中央
-        swipeTask = Task { @MainActor in
-            do { try await Task.sleep(nanoseconds: 170_000_000) } catch { return }
-            // 动画期间开关被关闭：面板直接复位，避免卡在屏幕外
-            guard swipeSwitchSong else {
-                resetSwipe()
-                return
-            }
-            // 延迟期间歌曲已经变化（外部切歌/自然播完）：丢弃这次过期的滑动切歌
-            guard song?.identityKey == startSongKey else {
-                resetSwipe()
-                return
-            }
-            if direction < 0 { player.next() } else { player.previous() }
-            var transaction = Transaction()
-            transaction.disablesAnimations = true
-            withTransaction(transaction) { swipeOffset = flyIn }
-            // 等下一帧先渲染出新封面在屏幕外的位置，再动画滑回中央（否则动画会从旧位置开始，方向不对）
-            do { try await Task.sleep(nanoseconds: 16_000_000) } catch { return }
-            withAnimation(.easeOut(duration: 0.26)) { swipeOffset = 0 }
-            do { try await Task.sleep(nanoseconds: 260_000_000) } catch { return }
-            swipeTask = nil
-        }
-    }
-
-    private func resetSwipe() {
-        swipeTask?.cancel()
-        swipeTask = nil
-        swipeOffset = 0
-        coverDrag = .zero
+        isPresented = false
     }
 
     private func loadLyrics() async {
@@ -4160,6 +3751,9 @@ struct PlayerSettingsSheet: View {
     /// 播放卡片：切歌 / 进度条样式 / 背景光晕 / DJ 视觉
     private var playingCard: some View {
         settingCard("播放", isExpanded: $playbackExpanded) {
+            SmartTransitionToggle()
+                .toggleStyle(.glassSwitch)
+            Divider().opacity(0.5)
             playerButtonStyleSelector
             Divider().opacity(0.5)
             CompactSettingGroup {

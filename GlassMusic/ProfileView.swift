@@ -18,6 +18,7 @@ struct ProfileView: View {
     /// 统一账号登录面板（网易云 + QQ 音乐整合）
     @State private var showAccountHub = false
     /// 设置页（外观 + 歌词翻译等）
+    @Namespace private var profileTransition
     @State private var showSettings = false
     @State private var showFavoritesSheet = false
     @State private var showAvatarPicker = false
@@ -121,6 +122,7 @@ struct ProfileView: View {
                             .shadow(color: .black.opacity(0.12), radius: 5, y: 2)
                     }
                     .buttonStyle(GlassPressButtonStyle(scale: 0.92))
+                    .glassZoomSource(.settings, in: profileTransition)
                     .accessibilityIdentifier("profile-settings-button")
                 }
             }
@@ -152,7 +154,6 @@ struct ProfileView: View {
         let _ = theme.accent
         ZStack {
             GlassBackdrop(customColor: theme.backgroundSyncAll ? theme.customBackground : nil)
-            TabBarAppearanceConfigurator()
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 16) {
                     header
@@ -168,6 +169,7 @@ struct ProfileView: View {
                 .frame(maxWidth: .infinity)
             }
             .glassScrollIndicatorsHidden()
+            .tabPageEntrance()
         }
         .task {
             guard !didRefreshProfileAccount else { return }
@@ -190,6 +192,7 @@ struct ProfileView: View {
         }
         .fullScreenCover(isPresented: $showSettings) {
             SettingsView()
+                .glassZoomDestination(.settings, in: profileTransition)
                 .environmentObject(theme)
                 .environmentObject(auth)
                 .environmentObject(player)
@@ -213,6 +216,7 @@ struct ProfileView: View {
         }
         .fullScreenCover(isPresented: $showCustomFontSheet) {
             CustomFontSheet()
+                .glassZoomDestination(.fonts, in: profileTransition)
                 .environmentObject(theme)
         }
         .sheet(isPresented: $showSectionSort) {
@@ -455,6 +459,7 @@ struct ProfileView: View {
                 subtitle: FontManager.installedFontName == nil ? "默认字体" : "已启用",
                 identifier: "profile-entry-font"
             ) { showCustomFontSheet = true }
+            .glassZoomSource(.fonts, in: profileTransition)
 
             quickEntryCard(
                 slot: .profile,
@@ -1454,7 +1459,7 @@ struct SettingsView: View {
     private var showRefreshRow: Bool { settingsMatches("封面高刷新率", "旋转", "刷新率", "自适应", "120", "60", "30", "Hz", "帧率") }
     private var showTabOrderRow: Bool { settingsMatches("标签栏", "tab", "底部", "导航", "排序", "顺序") }
     private var showSourceRow: Bool { settingsMatches("音源与音质", "音源", "音质", "播放来源", "网络", "第三方", "导入音源", "统一音质", "播放失败", "切换平台", "官方", "播放音质", "管理") }
-    private var showPlaybackRow: Bool { settingsMatches("播放设置", "触感", "同时播放", "自动播放", "会员歌", "提醒", "恢复上次") }
+    private var showPlaybackRow: Bool { settingsMatches("播放设置", "触感", "同时播放", "自动播放", "会员歌", "提醒", "恢复上次", "智能过渡", "歌曲衔接", "淡入淡出", "smart transition", "crossfade") }
     private var showEqualizerRow: Bool { settingsMatches("均衡器", "EQ", "音效") }
     private var showBackupRow: Bool { settingsMatches("备份与恢复", "备份", "恢复", "导出", "导入") }
     private var showChangelogRow: Bool { settingsMatches("更新日志", "更新", "日志", "版本") }
@@ -2942,6 +2947,11 @@ struct SettingsView: View {
 
     private var playbackSettingsPanel: some View {
         VStack(alignment: .leading, spacing: 14) {
+            SmartTransitionToggle()
+                .tint(settingsAccent)
+
+            Divider().overlay(Color.glassComment.opacity(0.15))
+
             Toggle(isOn: $mixesWithOthers) {
                 Text("与其他音频同时播放")
                     .font(GlassFont.appFont(14, .medium))

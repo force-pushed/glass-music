@@ -22,6 +22,7 @@ struct DiscoverView: View {
 
     @State private var loading = true
     @State private var errorMessage: String?
+    @Namespace private var detailTransition
     @State private var navigationPath: [DiscoverRoute] = []
     @State private var legacyRoute: DiscoverRoute?
     @State private var recommendationActionLoading: String?
@@ -106,8 +107,6 @@ struct DiscoverView: View {
         ZStack {
             // 主页背景：壁纸/背景色永远在发现页生效（homeMode），同步开启时其他页面也生效
             GlassBackdrop(customColor: theme.customBackground, homeMode: true, wallpaperBlur: CGFloat(homeWallpaperBlur))
-            // 实例级 UITabBar 清透风格（固定全透明，无需调节）
-            TabBarAppearanceConfigurator()
             if #unavailable(iOS 16.0) {
                 NavigationLink(
                     destination: discoverDestination(legacyRoute ?? .dailySongs([])),
@@ -168,6 +167,7 @@ struct DiscoverView: View {
                 }
             }
             .glassScrollIndicatorsHidden()
+            .tabPageEntrance()
             .simultaneousGesture(
                 DragGesture(minimumDistance: 6)
                     .onChanged { _ in
@@ -258,22 +258,27 @@ struct DiscoverView: View {
         switch route {
         case .topList(let topList):
             TopListDetailView(topList: topList)
+                .glassZoomDestination(.chart(.netease, topList.id), in: detailTransition)
                 .environmentObject(player)
                 .environmentObject(auth)
         case .playlist(let playlist):
             PlaylistView(playlist: playlist)
+                .glassZoomDestination(.playlist(playlist.source, playlist.id), in: detailTransition)
                 .environmentObject(player)
                 .environmentObject(auth)
         case .qqTopList(let info):
             QQTopListDetailView(topID: info.id, name: info.name)
+                .glassZoomDestination(.chart(.qq, info.id), in: detailTransition)
                 .environmentObject(player)
                 .environmentObject(auth)
         case .kugouTopList(let info):
             KugouTopListDetailView(topList: info)
+                .glassZoomDestination(.chart(.kugou, info.id), in: detailTransition)
                 .environmentObject(player)
                 .environmentObject(auth)
         case .dailySongs(let songs):
             DailySongsSheet(songs: songs)
+                .glassZoomDestination(.daily, in: detailTransition)
                 .environmentObject(player)
                 .environmentObject(auth)
         }
@@ -607,6 +612,7 @@ struct DiscoverView: View {
                     GlassHaptics.tap()
                     openRoute(DiscoverRoute.topList(topList))
                 }
+                .glassZoomSource(.chart(.netease, topList.id), in: detailTransition)
             }
         } else if source == .qq {
             ForEach(Array(qqTopLists.prefix(displayedRankCount).enumerated()), id: \.element.id) { index, info in
@@ -614,6 +620,7 @@ struct DiscoverView: View {
                     GlassHaptics.tap()
                     openRoute(DiscoverRoute.qqTopList(info))
                 }
+                .glassZoomSource(.chart(.qq, info.id), in: detailTransition)
             }
         } else if source == .kugou {
             ForEach(Array(kugouTopLists.prefix(displayedRankCount).enumerated()), id: \.element.id) { index, info in
@@ -621,6 +628,7 @@ struct DiscoverView: View {
                     GlassHaptics.tap()
                     openRoute(DiscoverRoute.kugouTopList(info))
                 }
+                .glassZoomSource(.chart(.kugou, info.id), in: detailTransition)
             }
         }
     }
@@ -657,18 +665,21 @@ struct DiscoverView: View {
                             nativeRankCard(index: index, name: glassChartName(topList.name), subtitle: glassChartSubtitle(topList.updateFrequency), coverURL: topList.coverURL) {
                                 openRoute(DiscoverRoute.topList(topList))
                             }
+                            .glassZoomSource(.chart(.netease, topList.id), in: detailTransition)
                         }
                     } else if source == .qq {
                         ForEach(Array(qqTopLists.prefix(min(visibleRankCount, 10)).enumerated()), id: \.element.id) { index, info in
                             nativeRankCard(index: index, name: glassChartName(info.name), subtitle: glassChartSubtitle(info.subTitle), coverURL: info.coverURL) {
                                 openRoute(DiscoverRoute.qqTopList(info))
                             }
+                            .glassZoomSource(.chart(.qq, info.id), in: detailTransition)
                         }
                     } else {
                         ForEach(Array(kugouTopLists.prefix(min(visibleRankCount, 10)).enumerated()), id: \.element.id) { index, info in
                             nativeRankCard(index: index, name: glassChartName(info.name), subtitle: glassChartSubtitle(info.updateFrequency), coverURL: info.coverURL) {
                                 openRoute(DiscoverRoute.kugouTopList(info))
                             }
+                            .glassZoomSource(.chart(.kugou, info.id), in: detailTransition)
                         }
                     }
                 }
@@ -760,6 +771,7 @@ struct DiscoverView: View {
                         GlassHaptics.tap()
                         openRoute(DiscoverRoute.dailySongs(dailySongs))
                     }
+                    .glassZoomSource(.daily, in: detailTransition)
 
                     neteaseRecommendationCard(
                         title: "私人漫游",
@@ -783,6 +795,7 @@ struct DiscoverView: View {
             SectionHeader(title: "推荐")
             // 每日推荐：全宽主卡（大日期 + 标题 + 副标题 + 第一首封面缩略图）
             dailyHeroCard
+                .glassZoomSource(.daily, in: detailTransition)
             // 私人漫游 / 心动模式：两张并排的半宽卡
             HStack(spacing: 12) {
                 recommendHalfCard(
@@ -988,6 +1001,7 @@ struct DiscoverView: View {
                         .background { GlassPane(shape: RoundedRectangle(cornerRadius: 14, style: .continuous)) }
                     }
                     .buttonStyle(GlassPressButtonStyle(scale: 0.94))
+                    .glassZoomSource(.daily, in: detailTransition)
                 }
                 .padding(.vertical, 2)
             }
@@ -1227,6 +1241,7 @@ struct DiscoverView: View {
                                 .frame(width: 166, alignment: .leading)
                             }
                             .buttonStyle(GlassPressButtonStyle(scale: 0.96))
+                            .glassZoomSource(.playlist(playlist.source, playlist.id), in: detailTransition)
                         }
                     }
                     .padding(.vertical, 2)
@@ -1261,6 +1276,7 @@ struct DiscoverView: View {
                             }
                         }
                         .buttonStyle(GlassPressButtonStyle(scale: 0.96))
+                        .glassZoomSource(.playlist(playlist.source, playlist.id), in: detailTransition)
                     }
                 }
             }

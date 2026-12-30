@@ -52,6 +52,21 @@ final class TransitionTests: XCTestCase {
         XCTAssertEqual(last.outgoing, 0, accuracy: 0.00001)
     }
 
+    func testPageMotionTracksReorderedTabsAndIgnoresReselection() {
+        let order: [RootTab] = [.profile, .library, .discover, .search]
+        var change = TabPageChange()
+        change.move(from: .discover, to: .library, tabs: order, rightToLeft: false)
+        XCTAssertEqual(change.offset, -28)
+        let previous = change
+        change.move(from: .library, to: .library, tabs: order, rightToLeft: false)
+        XCTAssertEqual(change, previous)
+        change.move(from: .profile, to: .search, tabs: order, rightToLeft: false)
+        XCTAssertEqual(change.offset, 46)
+        change.move(from: .profile, to: .search, tabs: order, rightToLeft: true)
+        XCTAssertEqual(change.offset, -46)
+        XCTAssertEqual(change.sequence, 3)
+    }
+
     func testTabPreviewClampsToVisibleCenters() {
         for cell in [CGFloat(64), 80, 102] {
             XCTAssertEqual(TabBarMotion.position(x: -40, cell: cell, count: 4), 0)

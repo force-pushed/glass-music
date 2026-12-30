@@ -2,7 +2,7 @@ import SwiftUI
 
 /// 避免对整个 TabView 或整个播放页附加动画。每个过渡只改变自己的图层。
 enum GlassMotion {
-    static let tab = Animation.timingCurve(0.22, 0.8, 0.22, 1, duration: 0.30)
+    static let tab = Animation.timingCurve(0.18, 0.82, 0.24, 1, duration: 0.36)
     static let panel = Animation.timingCurve(0.22, 0.8, 0.24, 1, duration: 0.36)
     static let settle = Animation.spring(response: 0.34, dampingFraction: 0.88)
     static let track = Animation.timingCurve(0.2, 0.76, 0.24, 1, duration: 0.32)
@@ -36,7 +36,9 @@ struct PlayerPages<Album: View, Lyrics: View>: View {
 }
 
 enum GlassSurface: Hashable {
-    case nowPlaying, settings, fonts
+    case nowPlaying, settings, fonts, daily
+    case chart(SongSource, Int)
+    case playlist(SongSource, Int)
 }
 
 extension View {
@@ -66,5 +68,58 @@ private struct GlassZoomDestination: ViewModifier {
         } else {
             content
         }
+    }
+}
+
+/// 每次真正切换才产生一个新序号。回到前台、收起播放器和调整标签顺序都不会重播。
+struct TabPageChange: Equatable {
+    var sequence = 0
+    var offset: CGFloat = 0
+
+    mutating func move(from: RootTab, to: RootTab, tabs: [RootTab], rightToLeft: Bool) {
+        guard let start = tabs.firstIndex(of: from), let end = tabs.firstIndex(of: to), start != end else { return }
+        sequence &+= 1
+        let distance = min(46, 28 + CGFloat(abs(end - start) - 1) * 9)
+        offset = (end > start) != rightToLeft ? distance : -distance
+    }
+}
+
+private struct TabPageChangeKey: EnvironmentKey {
+    static let defaultValue = TabPageChange()
+}
+
+extension EnvironmentValues {
+    var tabPageChange: TabPageChange {
+        get { self[TabPageChangeKey.self] }
+        set { self[TabPageChangeKey.self] = newValue }
+    }
+}
+
+extension View {
+    func tabPageEntrance() -> some View {
+        modifier(TabPageEntrance())
+    }
+}
+
+/// 只移动壁纸上方的页面内容，滚动容器与导航栈保留原有身份。
+private struct TabPageEntrance: ViewModifier {
+    @Environment(\.tabPageChange) private var change
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var presented = 0
+
+    func body(content: Content) -> some View {
+        let entering = !reduceMotion && change.sequence != 0 && change.sequence != presented
+        content
+            .scaleEffect(entering ? 0.982 : 1, anchor: .top)
+            .offset(x: entering ? change.offset : 0, y: entering ? 5 : 0)
+            .opacity(entering ? 0.82 : 1)
+            .animation(reduceMotion ? nil : GlassMotion.tab, value: presented)
+            .onAppear { present() }
+            .onChange(of: change.sequence) { _ in present() }
+    }
+
+    private func present() {
+        guard change.sequence != 0, change.sequence != presented else { return }
+        presented = change.sequence
     }
 }

@@ -169,6 +169,7 @@ struct ProfileView: View {
                 .frame(maxWidth: .infinity)
             }
             .glassScrollIndicatorsHidden()
+            .tabPageEntrance()
         }
         .task {
             guard !didRefreshProfileAccount else { return }

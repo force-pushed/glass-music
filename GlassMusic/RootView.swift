@@ -37,7 +37,9 @@ struct RootView: View {
     @AppStorage("glass.themeMode") private var themeModeRaw = GlassThemeMode.system.rawValue
     @StateObject private var tabOrderStore = TabOrderStore.shared
 
+    @Environment(\.layoutDirection) private var layoutDirection
     @State private var selection: RootTab = .discover
+    @State private var pageChange = TabPageChange()
     @StateObject private var tabFeedback = NativeTabFeedback()
     @State private var showPlayer = false
     @Namespace private var nowPlayingTransition
@@ -81,19 +83,23 @@ struct RootView: View {
         }
     }
 
+    private func selectTab(_ tab: RootTab) {
+        guard tab != selection else { return }
+        pageChange.move(from: selection, to: tab, tabs: orderedTabs, rightToLeft: layoutDirection == .rightToLeft)
+        selection = tab
+    }
+
     var body: some View {
         let _ = theme.accent
         let tabs = orderedTabs
-        let selectedIndex = tabs.firstIndex(of: selection) ?? 0
-        let rootTabs = TabView(selection: $selection) {
+        let rootTabs = TabView(selection: Binding(get: { selection }, set: selectTab)) {
             ForEach(tabs) { tab in
-                TabSwitchAnimator(index: tabs.firstIndex(of: tab) ?? 0, selectedIndex: selectedIndex) {
-                    tabContent(tab)
-                        .background {
-                            TabBarAppearanceConfigurator(feedback: tabFeedback, tabs: tabs,
-                                                         showHomeMenu: $showHomePlatformMenu)
-                        }
-                }
+                tabContent(tab)
+                    .environment(\.tabPageChange, tab == selection ? pageChange : TabPageChange())
+                    .background {
+                        TabBarAppearanceConfigurator(feedback: tabFeedback, tabs: tabs,
+                                                     showHomeMenu: $showHomePlatformMenu)
+                    }
                     .tabItem {
                         if let asset = (AppIconStyle(rawValue: iconStyleRaw) ?? .ktClay).tabAsset(for: tab.iconSlot) {
                             Label {
@@ -198,7 +204,7 @@ struct RootView: View {
             ) { tab in
                 guard selection != tab else { return }
                 GlassHaptics.select()
-                selection = tab
+                selectTab(tab)
             }
             .frame(width: legacyTabResolvedWidth)
         }
@@ -330,27 +336,6 @@ private struct ClearSheetBackground: ViewModifier {
         } else {
             content
         }
-    }
-}
-
-/// 以靠近上一个标签的一侧为轴收至原尺寸。始终覆盖屏幕，避免浅色背景闪现。
-private struct TabSwitchAnimator<Content: View>: View {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    let index: Int
-    let selectedIndex: Int
-    @ViewBuilder var content: () -> Content
-    @State private var appeared = false
-
-    var body: some View {
-        let selected = index == selectedIndex
-        content()
-            .scaleEffect(reduceMotion || (selected && appeared) ? 1 : 1.036,
-                         anchor: index > selectedIndex ? .leading : .trailing)
-            .animation(selected && !reduceMotion ? GlassMotion.tab : nil, value: selected)
-            .onAppear {
-                guard !appeared else { return }
-                withAnimation(reduceMotion ? nil : GlassMotion.tab) { appeared = true }
-            }
     }
 }
 

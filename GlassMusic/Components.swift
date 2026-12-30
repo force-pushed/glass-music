@@ -1167,15 +1167,17 @@ struct ProgressLine: View {
 // MARK: - 板块进入动画（首页错落渐入，纯视觉不影响布局）
 
 struct SectionEntrance: ViewModifier {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var appeared = false
     var delay: Double = 0
 
     func body(content: Content) -> some View {
         content
-            .opacity(appeared ? 1 : 0)
-            .offset(y: appeared ? 0 : 14)
+            .opacity(appeared || reduceMotion ? 1 : 0)
+            .offset(y: appeared || reduceMotion ? 0 : 10)
             .onAppear {
-                withAnimation(.easeOut(duration: 0.5).delay(delay)) {
+                guard !appeared else { return }
+                withAnimation(reduceMotion ? nil : GlassMotion.tab.delay(delay * 0.5)) {
                     appeared = true
                 }
             }

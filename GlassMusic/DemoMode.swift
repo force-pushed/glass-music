@@ -88,6 +88,13 @@ enum DemoMode {
     static func install() {
         guard isEnabled else { return }
         let defaults = UserDefaults.standard
+        #if DEBUG
+        // Reset only for the explicit fresh-default UI test launch; the second
+        // launch omits this flag to verify persisted user choices survive.
+        if ProcessInfo.processInfo.arguments.contains("-UITestResetMotionRate") {
+            defaults.removeObject(forKey: MotionRate.key)
+        }
+        #endif
         defaults.set(true, forKey: "glass.disclaimerAccepted")
         defaults.set(false, forKey: "glass.playback.autoResumeLast")
         let store = LocalLibraryStore.shared

@@ -64,9 +64,11 @@ final class DemoFlowTests: XCTestCase {
         UITestSupport.snapshot(app, name: "demo-staggered-profile", test: self)
     }
 
-    func testAnimationRateCanBeChangedAndReset() throws {
+    func testAnimationRateDefaultsToHalfAndPersists() throws {
         let app = XCUIApplication()
+        app.launchArguments += ["-UITestResetMotionRate"]
         UITestSupport.launchDemo(app)
+        app.launchArguments.removeAll { $0 == "-UITestResetMotionRate" }
         let profile = app.tabBars.buttons["我的"].firstMatch
         XCTAssertTrue(profile.waitForExistence(timeout: 15))
         profile.tap()
@@ -85,29 +87,29 @@ final class DemoFlowTests: XCTestCase {
         }
 
         let slider = openRateSettings()
-        let reset = app.buttons["motion-rate-reset"].firstMatch
         let displayedRate = app.staticTexts["motion-rate-value"].firstMatch
-        XCTAssertTrue(reset.waitForExistence(timeout: 5))
         XCTAssertTrue(displayedRate.waitForExistence(timeout: 5))
-        reset.tap()
-        XCTAssertEqual(displayedRate.label, "1.0×")
+        XCTAssertEqual(displayedRate.label, "0.5×")
+        XCTAssertFalse(app.buttons["motion-rate-reset"].exists)
+        XCTAssertFalse(app.buttons["预览动画"].exists)
+        XCTAssertFalse(app.staticTexts["调整页面切换、底栏回弹和播放器动效，音乐播放速度不变。"].exists)
         XCTAssertTrue(slider.isHittable)
 
         // iOS 滑块的拇指边距随系统样式变化；模拟真实拖动而不依赖像素恰好命中 2.0×。
-        // 倍率上限另由 MotionRate 单测验证，这里验证非默认倍率、重启持久化和恢复。
-        for origin in [CGFloat(0.41), 0.44, 0.38] {
-            if displayedRate.label != "1.0×" { break }
+        // 倍率上限另由 MotionRate 单测验证，这里验证非默认倍率与重启持久化。
+        for origin in [CGFloat(0.14), 0.12, 0.18] {
+            if displayedRate.label != "0.5×" { break }
             let thumb = slider.coordinate(withNormalizedOffset: CGVector(dx: origin, dy: 0.5))
             let target = slider.coordinate(withNormalizedOffset: CGVector(dx: 0.87, dy: 0.5))
             thumb.press(forDuration: 0.15, thenDragTo: target)
             let changed = XCTNSPredicateExpectation(
-                predicate: NSPredicate(format: "label != %@", "1.0×"), object: displayedRate)
+                predicate: NSPredicate(format: "label != %@", "0.5×"), object: displayedRate)
             if XCTWaiter.wait(for: [changed], timeout: 4) == .completed { break }
         }
         UITestSupport.snapshot(app, name: "demo-animation-rate", test: self)
         let selectedRate = displayedRate.label
         let selectedNumber = try XCTUnwrap(Double(selectedRate.replacingOccurrences(of: "×", with: "")))
-        XCTAssertGreaterThan(selectedNumber, 1, "向右拖动应增大动画倍率，实际为 \(selectedRate)")
+        XCTAssertGreaterThan(selectedNumber, 0.5, "向右拖动应增大动画倍率，实际为 \(selectedRate)")
         XCTAssertLessThanOrEqual(selectedNumber, 2)
 
         app.terminate()
@@ -118,8 +120,7 @@ final class DemoFlowTests: XCTestCase {
         _ = openRateSettings()
         XCTAssertTrue(displayedRate.waitForExistence(timeout: 5))
         XCTAssertEqual(displayedRate.label, selectedRate, "重启应用后应保留实际选择的倍率")
-        reset.tap()
-        XCTAssertEqual(displayedRate.label, "1.0×")
+        XCTAssertFalse(app.buttons["motion-rate-reset"].exists)
     }
 
     func testChoosePageTransitionAndSwitchActualTabs() throws {

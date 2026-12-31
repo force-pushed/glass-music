@@ -13,10 +13,22 @@ struct VersionLog: Identifiable {
 
 enum ChangelogStore {
     static var currentVersion: String {
-        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.1.15"
+        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.1.16"
     }
 
     static let logs: [VersionLog] = [
+        VersionLog(
+            id: "0.1.16",
+            version: "0.1.16",
+            title: "修复底栏内容裁剪与简化动画速率",
+            features: [
+                "动画速率默认调整为 0.5×，保留 0.3× 至 2× 滑块和已有自选速率",
+                "移除独立的动画速率预览、恢复按钮及说明，保留十种页面切换动画的选择和预览",
+            ],
+            fixes: [
+                "修复页面切换动画导致状态栏、悬浮底栏及迷你播放器背后的滚动内容被裁剪的问题",
+            ]
+        ),
         VersionLog(
             id: "0.1.15",
             version: "0.1.15",
@@ -745,7 +757,7 @@ struct UpdateChecker {
     }
 
     static var currentVersion: String {
-        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.1.15"
+        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.1.16"
     }
 
     /// 解析构建号的整数前缀：`109.1` -> `109`，与 server/publish_update.py 保持一致。
@@ -1144,7 +1156,7 @@ struct RuntimeEnvironmentRows: View {
     }
 
     private var appVersion: String {
-        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.1.15"
+        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.1.16"
     }
 
     private var buildNumber: String {

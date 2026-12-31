@@ -1,4 +1,6 @@
 import XCTest
+import SwiftUI
+import UIKit
 @testable import GlassMusic
 
 final class TransitionTests: XCTestCase {
@@ -42,9 +44,63 @@ final class TransitionTests: XCTestCase {
         XCTAssertEqual(PageTransitionStyle.cover.frame(progress: 0.4, direction: 1, outgoing: true).x, 0)
         XCTAssertTrue(PageTransitionStyle.retract.outgoingOnTop)
         XCTAssertLessThan(PageTransitionStyle.retract.frame(progress: 0.5, direction: 1, outgoing: true).scale, 1)
-        XCTAssertEqual(PageTransitionStyle.reveal.frame(progress: 0.5, direction: 1, outgoing: false).mask, .edge)
-        XCTAssertEqual(PageTransitionStyle.diffuse.frame(progress: 0.5, direction: 1, outgoing: false).mask, .radial)
+        XCTAssertTrue(PageTransitionStyle.reveal.outgoingOnTop)
+        XCTAssertEqual(PageTransitionStyle.reveal.frame(progress: 0.5, direction: 1, outgoing: true).mask, .edgeOutside)
+        XCTAssertTrue(PageTransitionStyle.diffuse.outgoingOnTop)
+        XCTAssertEqual(PageTransitionStyle.diffuse.frame(progress: 0.5, direction: 1, outgoing: true).mask, .radialOutside)
         XCTAssertGreaterThan(PageTransitionStyle.blur.frame(progress: 0.5, direction: 1, outgoing: false).blur, 0)
+    }
+
+    func testOnlySnapshotUsesRevealMask() {
+        for style in PageTransitionStyle.allCases {
+            for hasOutgoing in [true, false] {
+                for progress in [0.0, 0.5, 1.0] {
+                    XCTAssertEqual(style.frame(progress: progress, direction: 1, outgoing: false,
+                                               hasOutgoing: hasOutgoing).mask, .none)
+                }
+            }
+        }
+        let rect = CGRect(x: 0, y: 0, width: 100, height: 200)
+        let leading = PageMotionMask(kind: .edgeOutside, reveal: 0.5, direction: 1).path(in: rect)
+        XCTAssertFalse(leading.contains(CGPoint(x: 25, y: 100), eoFill: true))
+        XCTAssertTrue(leading.contains(CGPoint(x: 75, y: 100), eoFill: true))
+        let radial = PageMotionMask(kind: .radialOutside, reveal: 0.5, direction: 1).path(in: rect)
+        XCTAssertFalse(radial.contains(CGPoint(x: 50, y: 100), eoFill: true))
+        XCTAssertTrue(radial.contains(CGPoint(x: 5, y: 5), eoFill: true))
+    }
+
+    @MainActor
+    func testIdleTabMotionPreservesNativeScrollSafeAreaGeometry() throws {
+        // Artificial status/tab-bar insets let us compare the actual SwiftUI
+        // ScrollView's UIKit geometry against an unmodified reference.
+        func measure(modified: Bool) throws -> (CGRect, UIEdgeInsets, UIEdgeInsets) {
+            let scroll = ScrollView { Color.red.frame(height: 1800) }
+            let root = modified ? AnyView(scroll.tabForegroundTransition()) : AnyView(scroll)
+            let host = UIHostingController(rootView: root)
+            host.additionalSafeAreaInsets = UIEdgeInsets(top: 42, left: 0, bottom: 86, right: 0)
+            let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 320, height: 600))
+            window.rootViewController = host
+            window.isHidden = false
+            defer { window.isHidden = true; window.rootViewController = nil }
+            host.view.setNeedsLayout()
+            host.view.layoutIfNeeded()
+            RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+            host.view.layoutIfNeeded()
+            func findScroll(_ view: UIView) -> UIScrollView? {
+                if let scroll = view as? UIScrollView { return scroll }
+                return view.subviews.compactMap(findScroll).first
+            }
+            let native = try XCTUnwrap(findScroll(host.view))
+            return (native.convert(native.bounds, to: host.view), native.adjustedContentInset, host.view.safeAreaInsets)
+        }
+        let plain = try measure(modified: false)
+        let decorated = try measure(modified: true)
+        XCTAssertGreaterThan(plain.2.bottom, 0, "Test must exercise a real bottom safe area")
+        XCTAssertGreaterThan(plain.2.top, 0, "Test must exercise a real top safe area")
+        XCTAssertEqual(decorated.0.minY, plain.0.minY, accuracy: 1)
+        XCTAssertEqual(decorated.0.maxY, plain.0.maxY, accuracy: 1)
+        XCTAssertEqual(decorated.1.top, plain.1.top, accuracy: 1)
+        XCTAssertEqual(decorated.1.bottom, plain.1.bottom, accuracy: 1)
     }
 
     func testPageTransitionAnchorHandlesOrderRTLAndBounds() {
@@ -55,7 +111,8 @@ final class TransitionTests: XCTestCase {
     }
 
     func testCustomMotionRateBoundsAndDefault() {
-        XCTAssertEqual(MotionRate.clamp(.nan), 0.8)
+        XCTAssertEqual(MotionRate.initial, 0.5)
+        XCTAssertEqual(MotionRate.clamp(.nan), 0.5)
         XCTAssertEqual(MotionRate.clamp(0), 0.3)
         XCTAssertEqual(MotionRate.clamp(3), 2)
         XCTAssertEqual(MotionRate.clamp(1), 1)

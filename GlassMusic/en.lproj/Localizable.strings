@@ -1091,3 +1091,9 @@
 "在「我的 → 设置 → 外观与界面 → 页面切换动画」中点选并预览十种效果，所选样式自动保存" = "Choose and preview all ten effects in My → Settings → Appearance & Interface → Page transition; the selected style is saved automatically.";
 "页面切换效果跟随动画速率设置，尊重系统减弱动态效果，重复选择同一标签不重播" = "Page transitions follow the animation speed setting, respect system Reduce Motion, and do not replay on repeated selection of the same tab.";
 "页面切换独立于音乐播放、歌曲过渡和播放器内动效" = "Page transition styles are independent of music playback, track transitions and player animations.";
+
+/* Version 0.1.16 */
+"修复底栏内容裁剪与简化动画速率" = "Restore scrolling underlap and simplify animation speed";
+"修复页面切换动画导致状态栏、悬浮底栏及迷你播放器背后的滚动内容被裁剪的问题" = "Fix scrolling content being clipped behind the status bar, floating tab bar and mini player during page transitions.";
+"动画速率默认调整为 0.5×，保留 0.3× 至 2× 滑块和已有自选速率" = "Default animation speed is now 0.5×; the 0.3×–2× slider and existing custom choices are retained.";
+"移除独立的动画速率预览、恢复按钮及说明，保留十种页面切换动画的选择和预览" = "Remove the separate speed preview, reset button and explanatory text; all ten page transition previews remain available.";

@@ -39,7 +39,7 @@ enum PageTransitionStyle: String, CaseIterable, Identifiable {
         .timingCurve(0.22, 0.75, 0.24, 1, duration: duration(rate: rate))
     }
 
-    var outgoingOnTop: Bool { self == .retract }
+    var outgoingOnTop: Bool { self == .retract || self == .reveal || self == .diffuse }
 
     /// In the absence of an old rendering, retract falls back to a short incoming zoom.
     func frame(progress: Double, direction: CGFloat, outgoing: Bool, hasOutgoing: Bool = true) -> PageMotionFrame {
@@ -68,9 +68,10 @@ enum PageTransitionStyle: String, CaseIterable, Identifiable {
         case (.rise, false): f.y = remaining
         case (.rise, true): break
         case (.reveal, false):
-            f.mask = .edge
+            if !hasOutgoing { f.x = d * 0.10 * remaining; f.opacity = Double(p) }
+        case (.reveal, true):
+            f.mask = .edgeOutside
             f.reveal = p
-        case (.reveal, true): break
         case (.retract, false):
             if !hasOutgoing {
                 f.scale = 1 + 0.10 * remaining
@@ -81,10 +82,11 @@ enum PageTransitionStyle: String, CaseIterable, Identifiable {
             f.opacity = Double(1 - p)
             f.anchorAtSource = true
         case (.diffuse, false):
-            f.mask = .radial
+            if !hasOutgoing { f.scale = 0.94 + 0.06 * p; f.opacity = Double(p) }
+        case (.diffuse, true):
+            f.mask = .radialOutside
             f.reveal = p
-            f.opacity = Double(0.6 + 0.4 * p)
-        case (.diffuse, true): f.opacity = Double(1 - 0.18 * p)
+            f.opacity = Double(1 - 0.18 * p)
         case (.blur, false):
             f.blur = 10 * remaining
             f.opacity = Double(p)
@@ -105,7 +107,7 @@ enum PageTransitionStyle: String, CaseIterable, Identifiable {
     }
 }
 
-enum PageMotionMaskKind: Equatable { case none, edge, radial }
+enum PageMotionMaskKind: Equatable { case none, edgeOutside, radialOutside }
 
 struct PageMotionFrame: Equatable {
     var x: CGFloat = 0
@@ -131,14 +133,18 @@ struct PageMotionMask: Shape {
         let p = min(max(0, reveal), 1)
         switch kind {
         case .none: return Path(rect)
-        case .edge:
+        case .edgeOutside:
             let width = rect.width * p
             let x = direction < 0 ? rect.maxX - width : rect.minX
-            return Path(CGRect(x: x, y: rect.minY, width: width, height: rect.height))
-        case .radial:
+            var path = Path(rect)
+            path.addRect(CGRect(x: x, y: rect.minY, width: width, height: rect.height))
+            return path
+        case .radialOutside:
             let radius = hypot(rect.width / 2, rect.height / 2) * p
-            return Path(ellipseIn: CGRect(x: rect.midX - radius, y: rect.midY - radius,
-                                          width: 2 * radius, height: 2 * radius))
+            var path = Path(rect)
+            path.addEllipse(in: CGRect(x: rect.midX - radius, y: rect.midY - radius,
+                                       width: 2 * radius, height: 2 * radius))
+            return path
         }
     }
 }
@@ -150,7 +156,20 @@ struct PageMotionLayer: ViewModifier {
     let source: UnitPoint
     func body(content: Content) -> some View {
         content
-            .mask(PageMotionMask(kind: frame.mask, reveal: frame.reveal, direction: direction))
+            .mask(PageMotionMask(kind: frame.mask, reveal: frame.reveal, direction: direction)
+                .fill(style: FillStyle(eoFill: true)))
+            .modifier(PageMotionTransform(frame: frame, size: size, source: source))
+    }
+}
+
+/// Live content is never masked or clipped, not even by an identity rectangle:
+/// the scroll view needs to render into the native status/tab bar safe areas.
+private struct PageMotionTransform: ViewModifier {
+    let frame: PageMotionFrame
+    let size: CGSize
+    let source: UnitPoint
+    func body(content: Content) -> some View {
+        content
             .scaleEffect(frame.scale, anchor: frame.anchorAtSource ? source : .center)
             .offset(x: frame.x * size.width, y: frame.y * size.height)
             .opacity(frame.opacity)
@@ -186,6 +205,7 @@ private struct TabForegroundTransition: ViewModifier {
     @State private var presentedSequence = 0
     @State private var finishedSequence = 0
     @State private var pendingSequence = 0
+    @State private var viewportSize = CGSize.zero
 
     private struct TaskKey: Equatable {
         let sequence: Int
@@ -198,31 +218,38 @@ private struct TabForegroundTransition: ViewModifier {
             (pendingSequence == sequence || (event?.change.isFresh(at: ProcessInfo.processInfo.systemUptime) ?? false))
         let motion = active ? event : nil
         let progress: Double = presentedSequence == sequence ? 1 : 0
-        GeometryReader { proxy in
-            let direction = motion?.change.offset ?? 1
-            let style = motion?.style ?? .stagger
-            let source = motion?.source ?? .bottom
-            ZStack {
-                if let motion, let image = motion.outgoing, !style.outgoingOnTop {
-                    oldLayer(image: image, style: style, progress: progress,
-                             size: proxy.size, direction: direction, source: source)
-                }
-                // The actual page identity remains unchanged. Only the contents are transformed.
-                content
-                    .modifier(PageMotionLayer(frame: style.frame(progress: motion == nil ? 1 : progress,
-                                                                 direction: direction, outgoing: false,
-                                                                 hasOutgoing: motion?.outgoing != nil),
-                                              size: proxy.size, direction: direction, source: source))
-                    .allowsHitTesting(motion == nil || progress == 1)
-                    .accessibilityHidden(motion != nil && progress == 0)
-                if let motion, let image = motion.outgoing, style.outgoingOnTop {
-                    oldLayer(image: image, style: style, progress: progress,
-                             size: proxy.size, direction: direction, source: source)
+        let direction = motion?.change.offset ?? 1
+        let style = motion?.style ?? .stagger
+        let source = motion?.source ?? .bottom
+        // Keep the original ScrollView (or Search's stack) as the layout root.
+        // GeometryReader in a background observes its proposal without taking it
+        // over; only transient snapshot layers may have a clipping boundary.
+        content
+            .background {
+                GeometryReader { proxy in
+                    Color.clear
+                        .onAppear { viewportSize = proxy.size }
+                        .onChange(of: proxy.size) { viewportSize = $0 }
                 }
             }
-            .frame(width: proxy.size.width, height: proxy.size.height)
-            .clipped()
-        }
+            .modifier(PageMotionTransform(frame: style.frame(progress: motion == nil ? 1 : progress,
+                                                              direction: direction, outgoing: false,
+                                                              hasOutgoing: motion?.outgoing != nil),
+                                          size: viewportSize, source: source))
+            .allowsHitTesting(motion == nil || progress == 1)
+            .accessibilityHidden(motion != nil && progress == 0)
+            .background {
+                if let image = motion?.outgoing, !style.outgoingOnTop {
+                    snapshotLayer(image: image, style: style, progress: progress,
+                                  direction: direction, source: source)
+                }
+            }
+            .overlay {
+                if let image = motion?.outgoing, style.outgoingOnTop {
+                    snapshotLayer(image: image, style: style, progress: progress,
+                                  direction: direction, source: source)
+                }
+            }
         .animation(nil, value: sequence)
         .animation(nil, value: reduceMotion)
         .task(id: TaskKey(sequence: sequence, reduceMotion: reduceMotion)) { await present() }
@@ -231,6 +258,18 @@ private struct TabForegroundTransition: ViewModifier {
             finishedSequence = sequence
             presentedSequence = sequence
         }
+    }
+
+    private func snapshotLayer(image: UIImage, style: PageTransitionStyle, progress: Double,
+                               direction: CGFloat, source: UnitPoint) -> some View {
+        GeometryReader { proxy in
+            oldLayer(image: image, style: style, progress: progress,
+                     size: proxy.size, direction: direction, source: source)
+                .frame(width: proxy.size.width, height: proxy.size.height)
+        }
+        .clipped()
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 
     private func oldLayer(image: UIImage, style: PageTransitionStyle, progress: Double,

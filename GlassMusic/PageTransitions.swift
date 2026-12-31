@@ -148,7 +148,7 @@ struct PageMotionLayer: ViewModifier {
     let size: CGSize
     let direction: CGFloat
     let source: UnitPoint
-    var body: some View {
+    func body(content: Content) -> some View {
         content
             .mask(PageMotionMask(kind: frame.mask, reveal: frame.reveal, direction: direction))
             .scaleEffect(frame.scale, anchor: frame.anchorAtSource ? source : .center)
@@ -272,4 +272,3 @@ private struct TabForegroundTransition: ViewModifier {
         finishedSequence = sequence
     }
 }
-

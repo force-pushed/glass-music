@@ -156,11 +156,11 @@ struct ProfileView: View {
             GlassBackdrop(customColor: theme.backgroundSyncAll ? theme.customBackground : nil)
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 16) {
-                    header
-                    profileCard
+                    header.tabComponentEntrance(0)
+                    profileCard.tabComponentEntrance(1)
                     quickEntriesGrid
-                    profileVersionFooter
-                    profileFooterNote
+                    profileVersionFooter.tabComponentEntrance(6)
+                    profileFooterNote.tabComponentEntrance(7)
                 }
                 .padding(.horizontal, 16)
                 .padding(.top, 8)
@@ -169,7 +169,6 @@ struct ProfileView: View {
                 .frame(maxWidth: .infinity)
             }
             .glassScrollIndicatorsHidden()
-            .tabPageEntrance()
         }
         .task {
             guard !didRefreshProfileAccount else { return }
@@ -445,6 +444,7 @@ struct ProfileView: View {
                 subtitle: favoritesCount > 0 ? "\(favoritesCount) 首" : "还没有收藏",
                 identifier: "profile-entry-favorites"
             ) { showFavoritesSheet = true }
+            .tabComponentEntrance(2)
 
             quickEntryCard(
                 slot: .history,
@@ -452,6 +452,7 @@ struct ProfileView: View {
                 subtitle: player.history.isEmpty ? "暂无记录" : "\(player.history.count) 首",
                 identifier: "profile-entry-history"
             ) { showHistory = true }
+            .tabComponentEntrance(3)
 
             quickEntryCard(
                 slot: .font,
@@ -460,6 +461,7 @@ struct ProfileView: View {
                 identifier: "profile-entry-font"
             ) { showCustomFontSheet = true }
             .glassZoomSource(.fonts, in: profileTransition)
+            .tabComponentEntrance(4)
 
             quickEntryCard(
                 slot: .profile,
@@ -470,6 +472,7 @@ struct ProfileView: View {
                 GlassHaptics.tap()
                 showAccountHub = true
             }
+            .tabComponentEntrance(5)
         }
     }
 
@@ -1454,6 +1457,7 @@ struct SettingsView: View {
     // 设置页各分组/行的可见性（按搜索词过滤）；原来是 body 里的局部 let，拆出子卡片后改成计算属性
     private var showAccountRow: Bool { settingsMatches("账号登录", "账号", "登录", "网易云", "QQ", "酷狗") }
     private var showPlatformRow: Bool { settingsMatches("平台显示", "平台", "显示") }
+    private var showMotionRow: Bool { settingsMatches("动画速率", "动画速度", "动效", "转场", "过渡动画", "底栏动画", "motion", "animation speed") }
     private var showThemeRow: Bool { settingsMatches("主题模式", "主题", "界面", "语言", "UI 样式", "样式", "强调色", "主题色", "底栏", "VIP 图标") }
     private var showWallpaperRow: Bool { settingsMatches("动态壁纸", "壁纸", "背景", "字体", "问候", "文字颜色", "主文字", "注释", "字号", "模糊", "渐变", "逐行", "上传字体") }
     private var showRefreshRow: Bool { settingsMatches("封面高刷新率", "旋转", "刷新率", "自适应", "120", "60", "30", "Hz", "帧率") }
@@ -1474,7 +1478,7 @@ struct SettingsView: View {
     private var showVersionRow: Bool { settingsMatches("版本", "关于", "版本号") }
 
     var body: some View {
-        let hasAnyMatch = showAccountRow || showPlatformRow || showThemeRow || showWallpaperRow
+        let hasAnyMatch = showAccountRow || showPlatformRow || showMotionRow || showThemeRow || showWallpaperRow
             || showRefreshRow || showTabOrderRow || showSourceRow || showPlaybackRow || showEqualizerRow
             || showBackupRow || showChangelogRow || showUpdateRow || showFeedbackRow
             || showDonateRow || showDiagnosticsRow || showCacheRow || showDisclaimerRow || showRuntimeRow
@@ -1489,7 +1493,7 @@ struct SettingsView: View {
                         accountPlatformCard
                     }
 
-                    if showThemeRow || showWallpaperRow || showRefreshRow || showTabOrderRow {
+                    if showMotionRow || showThemeRow || showWallpaperRow || showRefreshRow || showTabOrderRow {
                         appearanceCard
                     }
 
@@ -3063,6 +3067,14 @@ struct SettingsView: View {
     @ViewBuilder
     private var appearanceCard: some View {
         SettingsGroupCard(title: "外观与界面", icon: "paintbrush.fill") {
+            if showMotionRow {
+                MotionRateSettings()
+                    .padding(16)
+                    .tint(settingsAccent)
+                if showThemeRow || showWallpaperRow || showRefreshRow || showTabOrderRow {
+                    SettingsRowDivider()
+                }
+            }
             appearanceCard_p1
             appearanceCard_p2
             appearanceCard_p3

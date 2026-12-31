@@ -74,7 +74,7 @@ final class NativeTabFeedback: NSObject, ObservableObject, UIGestureRecognizerDe
         bar.isTranslucent = true
     }
 
-    func select(index: Int, reduceMotion: Bool) {
+    func select(index: Int, reduceMotion: Bool, speed: Double) {
         animatedLayer?.removeAnimation(forKey: Self.motionKey)
         guard !reduceMotion, let bar, bar.window != nil, !bar.isHidden else { return }
         // 系统有时将图标合并渲染。无法可靠定位单个图标时，只给底栏一次轻微回弹。
@@ -83,7 +83,7 @@ final class NativeTabFeedback: NSObject, ObservableObject, UIGestureRecognizerDe
         let layer = icon?.layer ?? bar.layer
         let motion = CAKeyframeAnimation(keyPath: "transform")
         motion.isAdditive = true
-        motion.duration = 0.36
+        motion.duration = 0.36 / speed
         motion.keyTimes = [0, 0.17, 0.48, 0.78, 1]
         let lift: CGFloat = icon == nil ? 1.4 : 3.5
         let pulse: CGFloat = icon == nil ? 0 : 0.11

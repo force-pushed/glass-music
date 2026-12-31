@@ -33,6 +33,7 @@ struct RootView: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @MotionRate private var motionRate
     @ObservedObject private var platformPrefs = PlatformPreferenceStore.shared
     @AppStorage("glass.themeMode") private var themeModeRaw = GlassThemeMode.system.rawValue
     @StateObject private var tabOrderStore = TabOrderStore.shared
@@ -117,7 +118,7 @@ struct RootView: View {
         .tint(Color.glassAmber)
         .onChange(of: selection) { tab in
             if #available(iOS 26, *), let index = tabs.firstIndex(of: tab) {
-                tabFeedback.select(index: index, reduceMotion: reduceMotion)
+                tabFeedback.select(index: index, reduceMotion: reduceMotion, speed: motionRate)
             }
         }
 
@@ -208,7 +209,7 @@ struct RootView: View {
             }
             .frame(width: legacyTabResolvedWidth)
         }
-        .animation(reduceMotion ? nil : GlassMotion.settle, value: player.currentSong != nil)
+        .animation(reduceMotion ? nil : GlassMotion.settle.speed(motionRate), value: player.currentSong != nil)
         .padding(.horizontal, 18)
         .padding(.bottom, 12)
         .offset(x: CGFloat(legacyTabOffsetX), y: CGFloat(legacyTabOffsetY))
@@ -246,9 +247,10 @@ struct GlassNowPlayingPresentation: View {
 /// 系统缩放已带交互收起手势。仅在普通全屏模式下补上顶部下拉，保留标题点按。
 private struct PlayerPullDown: ViewModifier {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @MotionRate private var motionRate
     @ObservedObject private var appleLayout = AppleMusicLayoutStore.shared
     @Binding var isPresented: Bool
-    @GestureState(resetTransaction: Transaction(animation: GlassMotion.settle)) private var drag: CGFloat = 0
+    @GestureState private var drag: CGFloat = 0
     @State private var closingOffset: CGFloat = 0
 
     @ViewBuilder
@@ -265,6 +267,7 @@ private struct PlayerPullDown: ViewModifier {
                 content
                     .frame(width: proxy.size.width, height: proxy.size.height)
                     .offset(y: reduceMotion ? 0 : max(drag, closingOffset))
+                    .animation(reduceMotion || drag != 0 ? nil : GlassMotion.settle.speed(motionRate), value: drag != 0)
                     .simultaneousGesture(dismissGesture(in: hitArea))
             }
         }
@@ -272,7 +275,8 @@ private struct PlayerPullDown: ViewModifier {
 
     private func dismissGesture(in hitArea: CGRect) -> some Gesture {
         DragGesture(minimumDistance: 8, coordinateSpace: .global)
-            .updating($drag) { value, offset, _ in
+            .updating($drag) { value, offset, transaction in
+                transaction.animation = nil
                 guard hitArea.contains(value.startLocation), !reduceMotion,
                       value.translation.height > abs(value.translation.width) else {
                     offset = 0

@@ -42,6 +42,86 @@ final class DemoFlowTests: XCTestCase {
         XCTAssertFalse(app.buttons["player-close"].firstMatch.exists)
     }
 
+    func testTabSwitchesLeaveProfileComponentsReachable() throws {
+        let app = XCUIApplication()
+        UITestSupport.launchDemo(app)
+        for tab in ["搜索", "音乐库", "我的"] {
+            let button = app.tabBars.buttons[tab].firstMatch
+            XCTAssertTrue(button.waitForExistence(timeout: 15))
+            button.tap()
+        }
+
+        let settings = app.buttons["profile-settings-button"].firstMatch
+        let favorites = app.buttons["profile-entry-favorites"].firstMatch
+        let history = app.buttons["profile-entry-history"].firstMatch
+        XCTAssertTrue(settings.waitForExistence(timeout: 8))
+        XCTAssertTrue(favorites.waitForExistence(timeout: 8))
+        XCTAssertTrue(history.waitForExistence(timeout: 8))
+        XCTAssertTrue(settings.isHittable)
+
+        app.tabBars.buttons["我的"].firstMatch.tap()
+        XCTAssertTrue(settings.isHittable, "重复点击选中的标签不应破坏部件交互")
+        UITestSupport.snapshot(app, name: "demo-staggered-profile", test: self)
+    }
+
+    func testAnimationRateCanBeChangedAndReset() throws {
+        let app = XCUIApplication()
+        UITestSupport.launchDemo(app)
+        let profile = app.tabBars.buttons["我的"].firstMatch
+        XCTAssertTrue(profile.waitForExistence(timeout: 15))
+        profile.tap()
+        let settings = app.buttons["profile-settings-button"].firstMatch
+
+        func openRateSettings() -> XCUIElement {
+            XCTAssertTrue(settings.waitForExistence(timeout: 8))
+            settings.tap()
+            let search = app.textFields["settings-search"].firstMatch
+            XCTAssertTrue(search.waitForExistence(timeout: 8))
+            search.tap()
+            search.typeText("animation speed")
+            let slider = app.sliders["motion-rate"].firstMatch
+            XCTAssertTrue(slider.waitForExistence(timeout: 8))
+            return slider
+        }
+
+        let slider = openRateSettings()
+        let reset = app.buttons["motion-rate-reset"].firstMatch
+        let displayedRate = app.staticTexts["motion-rate-value"].firstMatch
+        XCTAssertTrue(reset.waitForExistence(timeout: 5))
+        XCTAssertTrue(displayedRate.waitForExistence(timeout: 5))
+        reset.tap()
+        XCTAssertEqual(displayedRate.label, "1.0×")
+        XCTAssertTrue(slider.isHittable)
+
+        // iOS 滑块的拇指边距随系统样式变化；模拟真实拖动而不依赖像素恰好命中 2.0×。
+        // 倍率上限另由 MotionRate 单测验证，这里验证非默认倍率、重启持久化和恢复。
+        for origin in [CGFloat(0.41), 0.44, 0.38] {
+            if displayedRate.label != "1.0×" { break }
+            let thumb = slider.coordinate(withNormalizedOffset: CGVector(dx: origin, dy: 0.5))
+            let target = slider.coordinate(withNormalizedOffset: CGVector(dx: 0.87, dy: 0.5))
+            thumb.press(forDuration: 0.15, thenDragTo: target)
+            let changed = XCTNSPredicateExpectation(
+                predicate: NSPredicate(format: "label != %@", "1.0×"), object: displayedRate)
+            if XCTWaiter.wait(for: [changed], timeout: 4) == .completed { break }
+        }
+        UITestSupport.snapshot(app, name: "demo-animation-rate", test: self)
+        let selectedRate = displayedRate.label
+        let selectedNumber = try XCTUnwrap(Double(selectedRate.replacingOccurrences(of: "×", with: "")))
+        XCTAssertGreaterThan(selectedNumber, 1, "向右拖动应增大动画倍率，实际为 \(selectedRate)")
+        XCTAssertLessThanOrEqual(selectedNumber, 2)
+
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 30))
+        XCTAssertTrue(profile.waitForExistence(timeout: 15))
+        profile.tap()
+        _ = openRateSettings()
+        XCTAssertTrue(displayedRate.waitForExistence(timeout: 5))
+        XCTAssertEqual(displayedRate.label, selectedRate, "重启应用后应保留实际选择的倍率")
+        reset.tap()
+        XCTAssertEqual(displayedRate.label, "1.0×")
+    }
+
     func testSearchAndToggleSmartTransition() throws {
         let app = XCUIApplication()
         UITestSupport.launchDemo(app)

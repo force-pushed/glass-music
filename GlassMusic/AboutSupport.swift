@@ -13,10 +13,24 @@ struct VersionLog: Identifiable {
 
 enum ChangelogStore {
     static var currentVersion: String {
-        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.1.13"
+        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.1.14"
     }
 
     static let logs: [VersionLog] = [
+        VersionLog(
+            id: "0.1.14",
+            version: "0.1.14",
+            title: "部件错峰滑入与可调动画速率",
+            features: [
+                "主页、搜索、音乐库和我的改为标题、卡片和内容板块依次滑入，保留滚动位置与标签切换方向",
+                "外观与界面新增动画速率，默认 0.8×，范围 0.3× 至 2×，支持预览、恢复 1× 和自动保存",
+                "界面动画速率独立于音乐播放倍速和智能过渡",
+            ],
+            fixes: [
+                "旧系统底栏、滑动切歌和播放器下拉取消后的回弹统一使用所选速率，拖动跟手不受影响",
+                "尊重系统减弱动态效果，重复选择同一标签和切换后才出现的板块不重复播放错峰动画",
+            ]
+        ),
         VersionLog(
             id: "0.1.13",
             version: "0.1.13",
@@ -719,7 +733,7 @@ struct UpdateChecker {
     }
 
     static var currentVersion: String {
-        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.1.13"
+        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.1.14"
     }
 
     /// 解析构建号的整数前缀：`109.1` -> `109`，与 server/publish_update.py 保持一致。
@@ -1118,7 +1132,7 @@ struct RuntimeEnvironmentRows: View {
     }
 
     private var appVersion: String {
-        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.1.13"
+        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.1.14"
     }
 
     private var buildNumber: String {

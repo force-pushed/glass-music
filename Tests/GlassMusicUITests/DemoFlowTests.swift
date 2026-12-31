@@ -122,6 +122,63 @@ final class DemoFlowTests: XCTestCase {
         XCTAssertEqual(displayedRate.label, "1.0×")
     }
 
+    func testChoosePageTransitionAndSwitchActualTabs() throws {
+        let app = XCUIApplication()
+        UITestSupport.launchDemo(app)
+        let profile = app.tabBars.buttons["我的"].firstMatch
+        let settings = app.buttons["profile-settings-button"].firstMatch
+
+        func openOptions() {
+            XCTAssertTrue(profile.waitForExistence(timeout: 15))
+            profile.tap()
+            XCTAssertTrue(settings.waitForExistence(timeout: 10))
+            settings.tap()
+            let search = app.textFields["settings-search"].firstMatch
+            XCTAssertTrue(search.waitForExistence(timeout: 10))
+            search.tap()
+            search.typeText("page transition")
+            // Dismiss the software keyboard before checking option buttons.
+            app.staticTexts["页面切换动画"].firstMatch.tap()
+        }
+
+        openOptions()
+        let current = app.staticTexts["page-transition-current"].firstMatch
+        let cover = app.buttons["page-transition-cover"].firstMatch
+        XCTAssertTrue(current.waitForExistence(timeout: 10))
+        XCTAssertTrue(cover.waitForExistence(timeout: 10))
+        if !cover.isHittable { app.swipeUp() }
+        cover.tap()
+        XCTAssertEqual(current.label, "压过来")
+        let back = app.buttons["settings-back"].firstMatch
+        XCTAssertTrue(back.waitForExistence(timeout: 10))
+        back.tap()
+
+        // Exercise the actual selected page path rather than a preview alone.
+        for tab in ["搜索", "音乐库", "我的"] {
+            let button = app.tabBars.buttons[tab].firstMatch
+            XCTAssertTrue(button.waitForExistence(timeout: 10))
+            button.tap()
+        }
+        XCTAssertTrue(settings.waitForExistence(timeout: 15))
+        let hittable = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hittable == true"), object: settings)
+        XCTAssertEqual(XCTWaiter.wait(for: [hittable], timeout: 6), .completed)
+        profile.tap()
+        XCTAssertTrue(settings.isHittable)
+        UITestSupport.snapshot(app, name: "demo-page-transition-profile", test: self)
+
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 30))
+        openOptions()
+        XCTAssertTrue(current.waitForExistence(timeout: 10))
+        XCTAssertEqual(current.label, "压过来")
+        let stagger = app.buttons["page-transition-stagger"].firstMatch
+        XCTAssertTrue(stagger.waitForExistence(timeout: 10))
+        if !stagger.isHittable { app.swipeUp() }
+        stagger.tap()
+        XCTAssertEqual(current.label, "部件依次滑入")
+    }
+
     func testSearchAndToggleSmartTransition() throws {
         let app = XCUIApplication()
         UITestSupport.launchDemo(app)

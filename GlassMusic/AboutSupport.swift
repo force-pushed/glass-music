@@ -13,10 +13,22 @@ struct VersionLog: Identifiable {
 
 enum ChangelogStore {
     static var currentVersion: String {
-        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.1.14"
+        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.1.15"
     }
 
     static let logs: [VersionLog] = [
+        VersionLog(
+            id: "0.1.15",
+            version: "0.1.15",
+            title: "九种新页面切换动画",
+            features: [
+                "主页、搜索、音乐库和我的新增挨着走、压过来、退一步、点哪长开、升上来、揭开、收回去、漫开、虚一下九种切换效果，保留部件依次滑入作为默认",
+                "在「我的 → 设置 → 外观与界面 → 页面切换动画」中点选并预览十种效果，所选样式自动保存",
+                "页面切换效果跟随动画速率设置，尊重系统减弱动态效果，重复选择同一标签不重播",
+                "页面切换独立于音乐播放、歌曲过渡和播放器内动效",
+            ],
+            fixes: []
+        ),
         VersionLog(
             id: "0.1.14",
             version: "0.1.14",
@@ -733,7 +745,7 @@ struct UpdateChecker {
     }
 
     static var currentVersion: String {
-        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.1.14"
+        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.1.15"
     }
 
     /// 解析构建号的整数前缀：`109.1` -> `109`，与 server/publish_update.py 保持一致。
@@ -1132,7 +1144,7 @@ struct RuntimeEnvironmentRows: View {
     }
 
     private var appVersion: String {
-        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.1.14"
+        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.1.15"
     }
 
     private var buildNumber: String {

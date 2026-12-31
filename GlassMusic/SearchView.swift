@@ -149,6 +149,7 @@ struct SearchView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .tabForegroundTransition()
         }
         .task(id: provider) {
             guard hotLoadedProvider != provider else { return }

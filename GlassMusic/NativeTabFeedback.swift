@@ -1,11 +1,13 @@
 import SwiftUI
 import UIKit
+import UIKit.UIGestureRecognizerSubclass
 
 /// 从各标签内部取得同一条 UITabBar。保留系统选中胶囊、滚动收起及底部播放配件。
 struct TabBarAppearanceConfigurator: UIViewControllerRepresentable {
     let feedback: NativeTabFeedback
     let tabs: [RootTab]
     let showHomeMenu: Binding<Bool>
+    let captureTransitions: Bool
 
     func makeUIViewController(context: Context) -> Probe {
         let probe = Probe()
@@ -15,14 +17,14 @@ struct TabBarAppearanceConfigurator: UIViewControllerRepresentable {
     }
 
     func updateUIViewController(_ probe: Probe, context: Context) {
-        probe.configure = { [weak feedback] bar in
-            feedback?.attach(to: bar, tabs: tabs, showHomeMenu: showHomeMenu)
+        probe.configure = { [weak feedback] controller in
+            feedback?.attach(to: controller, tabs: tabs, showHomeMenu: showHomeMenu, captureTransitions: captureTransitions)
         }
         DispatchQueue.main.async { [weak probe] in probe?.apply() }
     }
 
     final class Probe: UIViewController {
-        var configure: ((UITabBar) -> Void)?
+        var configure: ((UITabBarController) -> Void)?
 
         override func viewDidAppear(_ animated: Bool) {
             super.viewDidAppear(animated)
@@ -30,18 +32,29 @@ struct TabBarAppearanceConfigurator: UIViewControllerRepresentable {
         }
 
         func apply() {
-            guard let bar = tabBarController?.tabBar else { return }
-            configure?(bar)
+            guard let controller = tabBarController else { return }
+            configure?(controller)
         }
     }
 }
 
 @MainActor
 final class NativeTabFeedback: NSObject, ObservableObject, UIGestureRecognizerDelegate {
+    private weak var controller: UITabBarController?
     private weak var bar: UITabBar?
     private weak var animatedLayer: CALayer?
     private var tabs: [RootTab] = []
     private var menu: Binding<Bool>?
+    private var captureTransitions = false
+    private var preflight: (tab: RootTab, time: TimeInterval, image: UIImage)?
+    private lazy var touchProbe: TabTouchProbe = {
+        let probe = TabTouchProbe(target: nil, action: nil)
+        probe.cancelsTouchesInView = false
+        probe.delaysTouchesBegan = false
+        probe.delaysTouchesEnded = false
+        probe.onDown = { [weak self] point in self?.prepareOutgoing(at: point) }
+        return probe
+    }()
     private static let motionKey = "glass.tab.selection"
 
     private lazy var longPress: UILongPressGestureRecognizer = {
@@ -51,7 +64,12 @@ final class NativeTabFeedback: NSObject, ObservableObject, UIGestureRecognizerDe
         return press
     }()
 
-    func attach(to bar: UITabBar, tabs: [RootTab], showHomeMenu: Binding<Bool>) {
+    func attach(to controller: UITabBarController, tabs: [RootTab], showHomeMenu: Binding<Bool>, captureTransitions: Bool) {
+        self.controller = controller
+        self.tabs = tabs
+        self.captureTransitions = captureTransitions
+        if !captureTransitions { preflight = nil }
+        let bar = controller.tabBar
         guard #available(iOS 26, *) else {
             bar.isHidden = true
             bar.isTranslucent = true
@@ -63,8 +81,10 @@ final class NativeTabFeedback: NSObject, ObservableObject, UIGestureRecognizerDe
         bar.tintColor = UIColor.glassAmber
         guard self.bar !== bar else { return }
         self.bar?.removeGestureRecognizer(longPress)
+        self.bar?.removeGestureRecognizer(touchProbe)
         self.bar = bar
         bar.addGestureRecognizer(longPress)
+        bar.addGestureRecognizer(touchProbe)
         let appearance = UITabBarAppearance()
         appearance.configureWithTransparentBackground()
         appearance.backgroundEffect = UIBlurEffect(style: .systemUltraThinMaterial)
@@ -72,6 +92,86 @@ final class NativeTabFeedback: NSObject, ObservableObject, UIGestureRecognizerDe
         bar.standardAppearance = appearance
         bar.scrollEdgeAppearance = appearance
         bar.isTranslucent = true
+    }
+
+    /// One ephemeral raster of the outgoing viewport. Never capture the root window,
+    /// tab bar or floating accessory, and never write the snapshot to disk. A missing
+    /// or already detached controller simply falls back to the incoming animation.
+    func capturePage(tab: RootTab) -> UIImage? {
+        let cached = preflight
+        preflight = nil
+        if let cached, cached.tab == tab,
+           ProcessInfo.processInfo.systemUptime - cached.time < 0.8 {
+            return cached.image
+        }
+        return renderPage(tab: tab)
+    }
+
+    /// The system may switch its selected controller before SwiftUI's binding
+    /// setter runs. Observe touch-down without recognizing a gesture, and capture
+    /// only when the touch starts in a different visible tab's hit frame.
+    private func prepareOutgoing(at point: CGPoint) {
+        guard captureTransitions, let controller, let bar,
+              tabs.indices.contains(controller.selectedIndex) else { return }
+        let index = controller.selectedIndex
+        let icons = iconViews(in: bar)
+        let target = tabs.indices.first { target in
+            if icons.indices.contains(target) {
+                return icons[target].convert(icons[target].bounds, to: bar)
+                    .insetBy(dx: -20, dy: -22).contains(point)
+            }
+            guard let items = bar.items, items.indices.contains(target), let screen = bar.window?.screen else { return false }
+            let frame = items[target].accessibilityFrame
+            return !frame.isEmpty && frame.contains(bar.convert(point, to: screen.coordinateSpace))
+        }
+        guard let target, target != index else { return }
+        let tab = tabs[index]
+        if let image = renderPage(tab: tab) {
+            let stamp = ProcessInfo.processInfo.systemUptime
+            preflight = (tab, stamp, image)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { [weak self] in
+                if self?.preflight?.time == stamp { self?.preflight = nil }
+            }
+        }
+    }
+
+    private func renderPage(tab: RootTab) -> UIImage? {
+        guard let controller, let index = tabs.firstIndex(of: tab),
+              let controllers = controller.viewControllers, controllers.count == tabs.count, controllers.indices.contains(index),
+              let view = controllers[index].viewIfLoaded, view.window != nil else { return nil }
+        let area = view.safeAreaLayoutGuide.layoutFrame.intersection(view.bounds)
+        guard !area.isNull, area.width > 20, area.height > 20 else { return nil }
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = min(1.5, view.window?.screen.scale ?? 1)
+        format.opaque = false
+        // Scroll-based pages contain the actual foreground in a UIKit scroll view,
+        // so prefer that transparent layer instead of moving a flattened wallpaper.
+        // Search may have additional chrome outside its scroll view; use the page
+        // viewport when no scroll layer covers almost the entire content area.
+        func visibleScrolls(in candidate: UIView) -> [UIScrollView] {
+            guard !candidate.isHidden, candidate.alpha > 0.01 else { return [] }
+            let own = (candidate as? UIScrollView).map { [$0] } ?? []
+            return own + candidate.subviews.flatMap { visibleScrolls(in: $0) }
+        }
+        let scroll = visibleScrolls(in: view).first { scroll in
+            let frame = scroll.convert(scroll.bounds, to: view)
+            let visible = frame.intersection(area)
+            return !visible.isNull && visible.width >= area.width * 0.95 &&
+                visible.height >= area.height * 0.95
+        }
+        let renderer = UIGraphicsImageRenderer(size: area.size, format: format)
+        var drawn = false
+        let image = renderer.image { context in
+            if let scroll {
+                let frame = scroll.convert(scroll.bounds, to: view)
+                context.cgContext.translateBy(x: frame.minX - area.minX, y: frame.minY - area.minY)
+                drawn = scroll.drawHierarchy(in: CGRect(origin: .zero, size: scroll.bounds.size), afterScreenUpdates: false)
+            } else {
+                context.cgContext.translateBy(x: -area.minX, y: -area.minY)
+                drawn = view.drawHierarchy(in: view.bounds, afterScreenUpdates: false)
+            }
+        }
+        return drawn ? image : nil
     }
 
     func select(index: Int, reduceMotion: Bool, speed: Double) {
@@ -141,5 +241,16 @@ final class NativeTabFeedback: NSObject, ObservableObject, UIGestureRecognizerDe
         guard recognizer.state == .began else { return }
         GlassHaptics.select()
         menu?.wrappedValue = true
+    }
+}
+
+
+/// A passive touch observer; it fails immediately and cannot steal system
+/// selection, dragging, or accessibility behavior from UITabBar.
+private final class TabTouchProbe: UIGestureRecognizer {
+    var onDown: ((CGPoint) -> Void)?
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
+        if let touch = touches.first, let view { onDown?(touch.location(in: view)) }
+        state = .failed
     }
 }

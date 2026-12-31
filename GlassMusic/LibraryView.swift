@@ -195,6 +195,7 @@ struct LibraryView: View {
                 }
             }
             .glassScrollIndicatorsHidden()
+            .tabForegroundTransition()
             .simultaneousGesture(
                 DragGesture(minimumDistance: 6)
                     .onChanged { _ in

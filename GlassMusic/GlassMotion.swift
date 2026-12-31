@@ -5,7 +5,7 @@ import Foundation
 @propertyWrapper
 struct MotionRate: DynamicProperty {
     static let key = "glass.motion.rate"
-    static let initial = 0.8
+    static let initial = 0.5
     static let range = 0.3...2.0
 
     @AppStorage(MotionRate.key) private var stored = MotionRate.initial

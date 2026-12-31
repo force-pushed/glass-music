@@ -1061,10 +1061,6 @@
 "智能分析音乐，让歌曲丝滑衔接，让听感更流畅" = "Analyze the end of each track to blend smoothly into the next one.";
 
 "动画速率" = "Animation speed";
-"预览动画" = "Preview";
-"恢复 1×" = "Reset to 1×";
-"已开启减弱动态效果，部分动画将跳过。" = "Reduce Motion is on. Some animations are skipped.";
-"调整页面切换、底栏回弹和播放器动效，音乐播放速度不变。" = "Adjust page, tab bar and player animations without changing playback speed.";
 
 "部件错峰滑入与可调动画速率" = "Staggered component slides and adjustable animation speed";
 "主页、搜索、音乐库和我的改为标题、卡片和内容板块依次滑入，保留滚动位置与标签切换方向" = "Home, Search, Library and Profile now slide in by title, card and section, preserving the scroll position and tab switching direction.";

@@ -111,7 +111,8 @@ final class TransitionTests: XCTestCase {
     }
 
     func testCustomMotionRateBoundsAndDefault() {
-        XCTAssertEqual(MotionRate.clamp(.nan), 0.8)
+        XCTAssertEqual(MotionRate.initial, 0.5)
+        XCTAssertEqual(MotionRate.clamp(.nan), 0.5)
         XCTAssertEqual(MotionRate.clamp(0), 0.3)
         XCTAssertEqual(MotionRate.clamp(3), 2)
         XCTAssertEqual(MotionRate.clamp(1), 1)

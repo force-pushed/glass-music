@@ -61,10 +61,6 @@
 
 > App 内也能直接检查更新并下载。免费证书签名的 App 每 7 天需要重新签名一次（Apple 对免费开发账号的限制）。
 
-## 官网
-
-`site/` 下是官网静态站（`site/index.html` + `site/assets/`），包含特性介绍、界面截图、下载方式与更新日志；版本号和安装包链接由同源 `glassmusic/update.json` 动态填充。
-
 ## 开发
 
 工程文件（`.xcodeproj`）不入库，由 [XcodeGen](https://github.com/yonaskolb/XcodeGen) 根据 `project.yml` 生成。本地：

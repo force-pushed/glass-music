@@ -1072,3 +1072,19 @@
 "界面动画速率独立于音乐播放倍速和智能过渡" = "Interface animation speed is independent of audio playback rate and Smart Transition.";
 "旧系统底栏、滑动切歌和播放器下拉取消后的回弹统一使用所选速率，拖动跟手不受影响" = "Legacy tab bar, track swipe and canceled player pull-downs now settle using the selected rate without changing finger tracking.";
 "尊重系统减弱动态效果，重复选择同一标签和切换后才出现的板块不重复播放错峰动画" = "Reduce Motion is respected. Reselecting the current tab or content that appears after switching no longer replays the staggered animation.";
+
+/* Root tab transition styles */
+"页面切换动画" = "Page transition";
+"部件依次滑入" = "Staggered slide";
+"挨着走" = "Adjacent push";
+"压过来" = "Slide over";
+"退一步" = "Step back";
+"点哪长开" = "Expand from tap";
+"升上来" = "Rise up";
+"揭开" = "Reveal";
+"收回去" = "Retract";
+"漫开" = "Diffuse";
+"虚一下" = "Blur fade";
+"预览页面切换" = "Preview page transition";
+"已开启减弱动态效果，页面切换动画将跳过。" = "Reduce Motion is on; page transitions are skipped.";
+"仅更改底部标签之间的切换效果，不影响音乐播放或播放器内部动效。" = "Changes transitions between bottom tabs only, without affecting music or player animations.";

@@ -2,6 +2,58 @@ import XCTest
 @testable import GlassMusic
 
 final class TransitionTests: XCTestCase {
+    func testPageTransitionStylesHaveStableUniquePersistenceValues() {
+        let styles = PageTransitionStyle.allCases
+        XCTAssertEqual(styles.count, 10)
+        XCTAssertEqual(Set(styles.map(\.rawValue)).count, styles.count)
+        XCTAssertEqual(Set(styles.map(\.title)).count, styles.count)
+        XCTAssertEqual(PageTransitionStyle.resolve("missing"), .stagger)
+        XCTAssertEqual(PageTransitionStyle.initial, .stagger)
+        for style in styles {
+            XCTAssertEqual(PageTransitionStyle.resolve(style.rawValue), style)
+            XCTAssertEqual(style.duration(rate: 2), style.duration / 2, accuracy: 0.001)
+            XCTAssertEqual(style.duration(rate: 0), style.duration / 0.3, accuracy: 0.001)
+        }
+    }
+
+    func testPageTransitionMotionGeometryIsDistinctAndSettles() {
+        let styles = PageTransitionStyle.allCases.filter { $0 != .stagger }
+        var fingerprints: [[PageMotionFrame]] = []
+        for style in styles {
+            let entering = style.frame(progress: 0, direction: 1, outgoing: false)
+            let settled = style.frame(progress: 1, direction: 1, outgoing: false)
+            XCTAssertEqual(settled.x, 0)
+            XCTAssertEqual(settled.y, 0)
+            XCTAssertEqual(settled.scale, 1, accuracy: 0.001)
+            XCTAssertEqual(settled.opacity, 1, accuracy: 0.001)
+            XCTAssertEqual(settled.blur, 0)
+            XCTAssertEqual(settled.reveal, 1)
+            // Retract uses the outgoing layer, not the entering page.
+            let outgoing = style.frame(progress: 0.5, direction: 1, outgoing: true)
+            XCTAssertTrue(entering != PageMotionFrame() || outgoing != PageMotionFrame())
+            fingerprints.append([style.frame(progress: 0.37, direction: 1, outgoing: false),
+                                 style.frame(progress: 0.37, direction: 1, outgoing: true)])
+            XCTAssertEqual(style.frame(progress: -1, direction: 1, outgoing: false), entering)
+            XCTAssertEqual(style.frame(progress: .nan, direction: 1, outgoing: false), settled)
+        }
+        XCTAssertEqual(fingerprints.indices.filter { i in fingerprints[..<i].contains(fingerprints[i]) }.count, 0)
+        XCTAssertEqual(PageTransitionStyle.adjacent.frame(progress: 0.4, direction: 1, outgoing: true).x, -0.4, accuracy: 0.001)
+        XCTAssertEqual(PageTransitionStyle.adjacent.frame(progress: 0.4, direction: -1, outgoing: false).x, -0.6, accuracy: 0.001)
+        XCTAssertEqual(PageTransitionStyle.cover.frame(progress: 0.4, direction: 1, outgoing: true).x, 0)
+        XCTAssertTrue(PageTransitionStyle.retract.outgoingOnTop)
+        XCTAssertLessThan(PageTransitionStyle.retract.frame(progress: 0.5, direction: 1, outgoing: true).scale, 1)
+        XCTAssertEqual(PageTransitionStyle.reveal.frame(progress: 0.5, direction: 1, outgoing: false).mask, .edge)
+        XCTAssertEqual(PageTransitionStyle.diffuse.frame(progress: 0.5, direction: 1, outgoing: false).mask, .radial)
+        XCTAssertGreaterThan(PageTransitionStyle.blur.frame(progress: 0.5, direction: 1, outgoing: false).blur, 0)
+    }
+
+    func testPageTransitionAnchorHandlesOrderRTLAndBounds() {
+        XCTAssertEqual(PageTransitionStyle.source(index: 0, count: 4, rightToLeft: false).x, 0.125)
+        XCTAssertEqual(PageTransitionStyle.source(index: 0, count: 4, rightToLeft: true).x, 0.875)
+        XCTAssertEqual(PageTransitionStyle.source(index: 99, count: 4, rightToLeft: false).x, 0.875)
+        XCTAssertEqual(PageTransitionStyle.source(index: 0, count: 0, rightToLeft: false).x, 0.5)
+    }
+
     func testCustomMotionRateBoundsAndDefault() {
         XCTAssertEqual(MotionRate.clamp(.nan), 0.8)
         XCTAssertEqual(MotionRate.clamp(0), 0.3)

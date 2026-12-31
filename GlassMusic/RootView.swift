@@ -41,6 +41,8 @@ struct RootView: View {
     @Environment(\.layoutDirection) private var layoutDirection
     @State private var selection: RootTab = .discover
     @State private var pageChange = TabPageChange()
+    @AppStorage(PageTransitionStyle.key) private var transitionRaw = PageTransitionStyle.initial.rawValue
+    @State private var pageMotion: TabPageMotion?
     @StateObject private var tabFeedback = NativeTabFeedback()
     @State private var showPlayer = false
     @Namespace private var nowPlayingTransition
@@ -86,7 +88,17 @@ struct RootView: View {
 
     private func selectTab(_ tab: RootTab) {
         guard tab != selection else { return }
-        pageChange.move(from: selection, to: tab, tabs: orderedTabs, rightToLeft: layoutDirection == .rightToLeft)
+        let tabs = orderedTabs
+        let style = PageTransitionStyle.resolve(transitionRaw)
+        let rtl = layoutDirection == .rightToLeft
+        pageChange.move(from: selection, to: tab, tabs: tabs, rightToLeft: rtl)
+        if !reduceMotion, style != .stagger, let index = tabs.firstIndex(of: tab) {
+            pageMotion = TabPageMotion(change: pageChange, style: style, speed: motionRate,
+                                       source: PageTransitionStyle.source(index: index, count: tabs.count, rightToLeft: rtl),
+                                       outgoing: tabFeedback.capturePage(tab: selection))
+        } else {
+            pageMotion = nil
+        }
         selection = tab
     }
 
@@ -96,10 +108,13 @@ struct RootView: View {
         let rootTabs = TabView(selection: Binding(get: { selection }, set: selectTab)) {
             ForEach(tabs) { tab in
                 tabContent(tab)
-                    .environment(\.tabPageChange, tab == selection ? pageChange : TabPageChange())
+                    .environment(\.tabPageChange, tab == selection && pageMotion == nil &&
+                                 PageTransitionStyle.resolve(transitionRaw) == .stagger ? pageChange : TabPageChange())
+                    .environment(\.tabPageMotion, tab == selection ? pageMotion : nil)
                     .background {
                         TabBarAppearanceConfigurator(feedback: tabFeedback, tabs: tabs,
-                                                     showHomeMenu: $showHomePlatformMenu)
+                                                     showHomeMenu: $showHomePlatformMenu,
+                                                     captureTransitions: !reduceMotion && PageTransitionStyle.resolve(transitionRaw) != .stagger)
                     }
                     .tabItem {
                         if let asset = (AppIconStyle(rawValue: iconStyleRaw) ?? .ktClay).tabAsset(for: tab.iconSlot) {
@@ -144,6 +159,16 @@ struct RootView: View {
                     }
             }
         }
+        .task(id: pageMotion?.change.sequence) {
+            guard let event = pageMotion else { return }
+            do {
+                try await Task.sleep(nanoseconds: UInt64((event.style.duration(rate: event.speed) + 0.20) * 1_000_000_000))
+            } catch { return }
+            guard !Task.isCancelled, pageMotion?.change.sequence == event.change.sequence else { return }
+            pageMotion = nil
+        }
+        .onChange(of: transitionRaw) { _ in pageMotion = nil }
+        .onChange(of: reduceMotion) { enabled in if enabled { pageMotion = nil } }
         .preferredColorScheme(themeMode.colorScheme)
         .confirmationDialog("主页平台", isPresented: $showHomePlatformMenu, titleVisibility: .visible) {
             platformSelectionMenu
@@ -167,6 +192,7 @@ struct RootView: View {
             if phase == .active {
                 UpdatePromptCenter.shared.handleBecomeActive()
             } else if phase == .background {
+                pageMotion = nil
                 UpdatePromptCenter.shared.handleEnterBackground()
             }
         }

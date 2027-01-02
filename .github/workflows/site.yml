@@ -2,7 +2,7 @@ name: Site
 
 # 官网（site/）的视觉验收与部署：
 #   1) 用 Playwright Chromium 按 iPhone / iPad / 桌面 × 亮 / 暗 六种组合截图，输出横向溢出与控制台错误报告，上传 artifact 供人工核对；
-#   2) 可选：把 site/ 同步到更新服务器，并以 8443 端口上线（备案前的过渡方案，见 server/nginx-site-8443.conf）。
+#   2) 可选：同步白名单静态文件至香港主机；暂停的网站不会开启，不改变 nginx / 证书。
 # 手动触发，不随 push 自动跑，避免占用 runner。
 #
 # 为什么不跑在 macOS 上：macOS arm64 runner 排队经常 15 分钟以上，连续三次没排上。
@@ -12,7 +12,7 @@ on:
   workflow_dispatch:
     inputs:
       deploy:
-        description: "同时部署到更新服务器（8443 端口）"
+        description: "仅同步静态文件到香港服务器（不开放网站或更改 nginx / 证书）"
         type: boolean
         default: false
 
@@ -110,176 +110,17 @@ jobs:
           retention-days: 14
 
   deploy:
-    name: Deploy site to server
+    name: Sync static files to primary server only
     if: inputs.deploy == true
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
 
-      - name: Push site/ + nginx config to update server
+      - name: Verify and deploy static files (website remains paused)
         env:
           SSH_KEY: ${{ secrets.GLASSMUSIC_SSH_KEY }}
-          SSH_HOST: 8.163.69.242
-          SSH_USER: root
-          # nginx root = /var/www/glassmusic。官网文件直接放在 root，与 glassmusic/（update.json + IPA）同级。
-          SITE_DIR: /var/www/glassmusic
-          # 阿里云 DNS API：给 acme.sh 做 DNS-01 验证签 Let's Encrypt 证书（不经过 80 端口，备案拦不到）
-          ALIYUN_AK_ID: ${{ secrets.ALIYUN_AK_ID }}
-          ALIYUN_AK_SECRET: ${{ secrets.ALIYUN_AK_SECRET }}
         run: |
           set -euo pipefail
-          test -n "$SSH_KEY"
-          mkdir -p ~/.ssh && chmod 700 ~/.ssh
-          printf '%s\n' "$SSH_KEY" > ~/.ssh/glassmusic_ci && chmod 600 ~/.ssh/glassmusic_ci
-          SSH_OPTS=(-i ~/.ssh/glassmusic_ci -o StrictHostKeyChecking=accept-new -o ConnectTimeout=30)
-          # 本地临时密钥文件无论成功失败都清掉；若本次上传过远端密钥文件，
-          # 退出时也兜底 SSH 删除一次（远端脚本自身还有 EXIT trap）。
-          ALI_CREDS_UPLOADED=0
-          cleanup() {
-            local rc=$?
-            rm -f /tmp/ali-creds
-            if [ "$ALI_CREDS_UPLOADED" = "1" ]; then
-              ssh "${SSH_OPTS[@]}" "$SSH_USER@$SSH_HOST" "rm -f /root/.acme.sh/ali-creds" >/dev/null 2>&1 || true
-            fi
-            exit "$rc"
-          }
-          trap cleanup EXIT
-
-          # 1) 官网文件：服务器上没有 rsync，用 tar 走 SSH 管道（两端都自带，不用装包）。
-          #    只传官网自己的文件；glassmusic/（update.json + IPA）不碰。
-          #    先在服务器上清掉「上次的官网文件」（白名单内），等价于 rsync --delete 的效果。
-          tar -C site -czf - index.html manifest.webmanifest assets \
-            | ssh "${SSH_OPTS[@]}" "$SSH_USER@$SSH_HOST" "set -e
-                rm -rf '$SITE_DIR/assets'
-                rm -f '$SITE_DIR/index.html' '$SITE_DIR/manifest.webmanifest'
-                tar -C '$SITE_DIR' -xzf -"
-
-          # 2) nginx 配置：只新增 8443 的 server 块，不动 80 和老 App 路径
-          scp "${SSH_OPTS[@]}" server/nginx-site-8443.conf "$SSH_USER@$SSH_HOST:/tmp/glassmusic-site-8443.conf"
-
-          # 2b) acme.sh 在 runner 上下载再传上去：阿里云国内服务器连不上 raw.githubusercontent.com
-          #     （SSL_ERROR_SYSCALL），而 runner 访问 GitHub 没问题。
-          curl -fsSL -m 60 -o /tmp/acme.sh https://raw.githubusercontent.com/acmesh-official/acme.sh/master/acme.sh
-          curl -fsSL -m 60 -o /tmp/dnsapi/dns_ali.sh --create-dirs https://raw.githubusercontent.com/acmesh-official/acme.sh/master/dnsapi/dns_ali.sh
-          chmod +x /tmp/acme.sh
-          scp "${SSH_OPTS[@]}" /tmp/acme.sh "$SSH_USER@$SSH_HOST:/tmp/acme.sh"
-          scp "${SSH_OPTS[@]}" /tmp/dnsapi/dns_ali.sh "$SSH_USER@$SSH_HOST:/tmp/dns_ali.sh"
-
-          # 阿里云密钥走文件而不是命令行参数：命令行会出现在 ps 和日志里。
-          # 先建好远端 .acme.sh 目录（首次部署时不存在，直接 scp 会失败）并收紧权限，
-          # 同时清掉上次部署可能遗留的密钥文件。
-          ssh "${SSH_OPTS[@]}" "$SSH_USER@$SSH_HOST" "set -e
-            mkdir -p /root/.acme.sh && chmod 700 /root/.acme.sh
-            rm -f /root/.acme.sh/ali-creds"
-
-          # 先判断远端证书是否真的需要签发/续期（与下面远端脚本的判定一致），
-          # 只在需要时才上传密钥；不需要时服务器上不会出现密钥文件。
-          CERT_NEEDS_ISSUE=$(ssh "${SSH_OPTS[@]}" "$SSH_USER@$SSH_HOST" '
-            if [ -f /etc/nginx/ssl/letsencrypt/fullchain.pem ] && openssl x509 -in /etc/nginx/ssl/letsencrypt/fullchain.pem -noout -checkend 2592000 >/dev/null 2>&1; then
-              echo "CERT_NEEDS_ISSUE=0"
-            else
-              echo "CERT_NEEDS_ISSUE=1"
-            fi' | sed -n 's/^CERT_NEEDS_ISSUE=//p' | tail -n 1)
-          case "$CERT_NEEDS_ISSUE" in
-            0) echo "cert: Lets Encrypt（LE） 证书仍有效（>30 天），不上传阿里云密钥" ;;
-            1) echo "cert: 需要签发/续期 Lets Encrypt（LE） 证书，上传阿里云密钥" ;;
-            *) echo "cert: ✗ 无法判断远端证书状态（CERT_NEEDS_ISSUE=${CERT_NEEDS_ISSUE:-<empty>}）" >&2; exit 1 ;;
-          esac
-          if [ "$CERT_NEEDS_ISSUE" = "1" ]; then
-            umask 077
-            printf 'Ali_Key=%s\nAli_Secret=%s\n' "$ALIYUN_AK_ID" "$ALIYUN_AK_SECRET" > /tmp/ali-creds
-            ALI_CREDS_UPLOADED=1
-            scp -p "${SSH_OPTS[@]}" /tmp/ali-creds "$SSH_USER@$SSH_HOST:/root/.acme.sh/ali-creds"
-            rm -f /tmp/ali-creds
-            # scp -p 保留本地 0600；这里再显式收紧一次，避免远端权限受远端 umask 影响。
-            ssh "${SSH_OPTS[@]}" "$SSH_USER@$SSH_HOST" "chmod 600 /root/.acme.sh/ali-creds"
-          fi
-
-          # 3) 服务器上：自签证书（没有才生成）→ 装配置 → 校验 → 重载。nginx -t 不过就不 reload，老服务不受影响。
-          ssh "${SSH_OPTS[@]}" "$SSH_USER@$SSH_HOST" 'set -e
-            # 阿里云密钥文件（仅在需要签发/续期时由 runner 上传）：无论后续成功失败，退出时都删掉。
-            trap "rm -f /root/.acme.sh/ali-creds" EXIT
-            mkdir -p /etc/nginx/ssl
-            if [ ! -f /etc/nginx/ssl/glassmusic.xin.crt ]; then
-              openssl req -x509 -newkey rsa:2048 -nodes -days 825 \
-                -keyout /etc/nginx/ssl/glassmusic.xin.key -out /etc/nginx/ssl/glassmusic.xin.crt \
-                -subj "/CN=glassmusic.xin" \
-                -addext "subjectAltName=DNS:glassmusic.xin,DNS:www.glassmusic.xin" >/dev/null 2>&1
-              echo "self-signed cert created"
-            fi
-            # 服务器本机的 firewalld 默认只放行少数端口，未列出的端口会被 REJECT（errno=113）。
-            # 阿里云安全组放行了不够，这一层也要开。permanent + reload 保证重启后仍生效；已放行则跳过。
-            if systemctl is-active firewalld >/dev/null 2>&1; then
-              if firewall-cmd --query-port=8443/tcp >/dev/null 2>&1; then
-                echo "firewalld: 8443/tcp already open"
-              else
-                # 先加运行时规则（立即生效、不中断现有连接），再写永久配置（重启后仍生效）。
-                # 不用 --reload：它会重建整个规则表，可能瞬断正在进行的连接（老 App 的更新检查正走 80）。
-                firewall-cmd --add-port=8443/tcp >/dev/null
-                firewall-cmd --permanent --add-port=8443/tcp >/dev/null
-                echo "firewalld: 8443/tcp opened (runtime + permanent)"
-              fi
-            fi
-            # ---- Lets Encrypt（LE） 证书（DNS-01，不经 80 端口）----
-            # 服务器是 Alibaba Cloud Linux 3 / Python 3.6，装不了 certbot，用纯 shell 的 acme.sh。
-            # 已有有效证书就跳过（部署会跑很多次）；签失败不影响现有服务（自签证书继续顶着）。
-            # 阿里云密钥只在需要签发/续期时由 runner 上传，用完立刻清掉（文件由顶部的 trap 兜底删除）。
-            LE_DIR=/etc/nginx/ssl/letsencrypt
-            if [ -f "$LE_DIR/fullchain.pem" ] && openssl x509 -in "$LE_DIR/fullchain.pem" -noout -checkend 2592000 >/dev/null 2>&1; then
-              echo "cert: Lets Encrypt（LE） 证书仍有效（>30 天），跳过"
-            else
-              echo "cert: 申请 Lets Encrypt（LE） 证书（DNS-01 via Aliyun）"
-              # 从 runner 传上来的文件读密钥（服务器端没有 runner 的环境变量）
-              if [ -f /root/.acme.sh/ali-creds ]; then
-                chmod 600 /root/.acme.sh/ali-creds
-                . /root/.acme.sh/ali-creds
-                export Ali_Key Ali_Secret
-                echo "aliyun creds: 已加载（key 长度 ${#Ali_Key}）"
-              else
-                echo "aliyun creds: ✗ 文件不存在，无法做 DNS 验证"
-              fi
-              # 用 runner 传上来的 acme.sh（见 2b），放标准位置，dns_ali 插件放 dnsapi/
-              mkdir -p /root/.acme.sh/dnsapi
-              install -m 755 /tmp/acme.sh /root/.acme.sh/acme.sh
-              install -m 644 /tmp/dns_ali.sh /root/.acme.sh/dnsapi/dns_ali.sh
-              ACME=/root/.acme.sh/acme.sh
-              echo "acme.sh 可执行: $([ -x "$ACME" ] && echo yes || echo no)  版本: $("$ACME" --version 2>/dev/null | tail -1)"
-              if [ -x "$ACME" ]; then
-                mkdir -p "$LE_DIR"
-                # 先自签顶上，保证 nginx 配置里的路径一定有文件
-                [ -f /etc/nginx/ssl/glassmusic.xin.crt ] || openssl req -x509 -newkey rsa:2048 -nodes -days 825 -keyout /etc/nginx/ssl/glassmusic.xin.key -out /etc/nginx/ssl/glassmusic.xin.crt -subj "/CN=glassmusic.xin" >/dev/null 2>&1
-                if "$ACME" --issue --dns dns_ali -d glassmusic.xin -d www.glassmusic.xin --server letsencrypt --keylength ec-384 >/tmp/acme-issue.log 2>&1; then
-                  "$ACME" --install-cert -d glassmusic.xin --ecc \
-                    --key-file "$LE_DIR/privkey.pem" \
-                    --fullchain-file "$LE_DIR/fullchain.pem" \
-                    --reloadcmd "systemctl reload nginx" >/tmp/acme-install-cert.log 2>&1
-                  echo "cert: ✓ Lets Encrypt（LE） 证书已签发"
-                else
-                  echo "cert: ✗ 签发失败（继续用自签）"; tail -8 /tmp/acme-issue.log
-                fi
-              fi
-              # 清掉密钥：acme.sh 把它写在 account.conf；续期时由 CI 重新传入
-              sed -i "/^Ali_Key=/d; /^Ali_Secret=/d" /root/.acme.sh/account.conf 2>/dev/null || true
-              rm -f /root/.acme.sh/ali-creds
-              unset Ali_Key Ali_Secret
-              echo "aliyun creds: 已从服务器清除"
-            fi
-            # nginx 配置指向固定路径 live.crt/live.key，这里软链到实际要用的那份
-            if [ -f "$LE_DIR/fullchain.pem" ]; then
-              ln -sf "$LE_DIR/fullchain.pem" /etc/nginx/ssl/live.crt
-              ln -sf "$LE_DIR/privkey.pem" /etc/nginx/ssl/live.key
-              echo "cert: 使用 Lets Encrypt（LE）"
-            else
-              ln -sf /etc/nginx/ssl/glassmusic.xin.crt /etc/nginx/ssl/live.crt
-              ln -sf /etc/nginx/ssl/glassmusic.xin.key /etc/nginx/ssl/live.key
-              echo "cert: 使用自签（浏览器会提示不安全）"
-            fi
-
-            cp /tmp/glassmusic-site-8443.conf /etc/nginx/conf.d/glassmusic-site-8443.conf
-            nginx -t
-            systemctl reload nginx && echo "reload ok" || echo "reload FAILED"
-            sleep 1
-            echo "--- listening ---"; ss -ltnp | grep -E ":(80|8443) " || true
-            echo "--- site dir ---"; ls -la /var/www/glassmusic | head -12
-          '
+          python3 -m unittest discover -s server -p 'test_deploy*.py'
+          python3 server/deploy.py site

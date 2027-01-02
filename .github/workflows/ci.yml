@@ -23,6 +23,14 @@ env:
   SCHEME: GlassMusic
 
 jobs:
+  deployment-unit-tests:
+    name: Verify deployment helpers (no network or deployment)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -m unittest discover -s server -p 'test_deploy*.py'
+
   build-test:
     name: Build & Test (Xcode 27.1)
     runs-on: xcode-27

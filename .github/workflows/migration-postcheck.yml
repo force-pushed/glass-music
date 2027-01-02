@@ -1,0 +1,55 @@
+name: Migration post-cutover read-only validation
+on:
+  push:
+    branches: ["dot/server-cutover-postcheck"]
+    paths: [".github/workflows/migration-postcheck.yml"]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Confirm current DNS and real public downloads
+        run: |
+          set -euo pipefail
+          tmp="$(mktemp -d)"
+          trap 'rm -rf "$tmp"' EXIT
+          for d in glassmusic.xin www.glassmusic.xin; do
+            for attempt in $(seq 1 21); do
+              ip="$(getent ahostsv4 "$d" | awk '{print $1}' | sort -u)"
+              if [ "$ip" = 47.243.53.7 ]; then break; fi
+              echo "DNS pending $d = $ip; attempt $attempt"
+              sleep 30
+            done
+            test "$ip" = 47.243.53.7
+            echo "DNS resolved $d = $ip"
+            curl -fsS --connect-timeout 15 --max-time 45 -o "$tmp/manifest" -w 'Manifest remote=%{remote_ip} HTTP=%{http_code}\n' "https://$d/glassmusic/update.json"
+            python3 - "$tmp/manifest" <<'PY'
+          import json, sys
+          m=json.load(open(sys.argv[1]))
+          assert (m['version'],m['build']) == ('0.1.17',153)
+          assert m['ipa_name']=='GlassMusic-153-v0.1.17-unsigned.ipa'
+          assert m['ipa_url']=='https://glassmusic.xin/glassmusic/'+m['ipa_name']
+          print('Manifest version/build/download URL OK')
+          PY
+            curl -fsS --connect-timeout 15 --max-time 30 "https://$d/glassmusic/api/health"
+            test "$(curl -sS --connect-timeout 10 -o /dev/null -w '%{http_code}' "https://$d/")" = 404
+            test "$(curl -sS --connect-timeout 10 -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' --data '{}' "https://$d/glassmusic/api/relay")" = 401
+            test "$(curl -sS --connect-timeout 10 -o /dev/null -w '%{http_code}' -H 'Range: bytes=0-1023' "https://$d/glassmusic/GlassMusic-153-v0.1.17-unsigned.ipa")" = 206
+            curl -fsS --connect-timeout 15 --max-time 180 -o "$tmp/current.ipa" -w 'IPA remote=%{remote_ip} HTTP=%{http_code}\n' "https://$d/glassmusic/GlassMusic-153-v0.1.17-unsigned.ipa"
+            test "$(wc -c < "$tmp/current.ipa" | tr -d ' ')" = 15307726
+            test "$(sha256sum "$tmp/current.ipa" | awk '{print $1}')" = c9640d5de1816b08c352b955f6cd626af589905ccb46b5ceb83b4e0cf8009559
+            echo "Live domain $d verified"
+          done
+          curl -fsS --connect-timeout 15 --max-time 30 "http://8.163.69.242/glassmusic/update.json" > "$tmp/old"
+          python3 - "$tmp/old" <<'PY'
+          import json, sys
+          m=json.load(open(sys.argv[1]))
+          assert (m['version'],m['build']) == ('0.1.17',153)
+          assert m['ipa_url']=='http://8.163.69.242/glassmusic/GlassMusic-153-v0.1.17-unsigned.ipa'
+          print('Legacy IP mirror manifest intact')
+          PY
+          curl -fsS --connect-timeout 15 --max-time 180 -o "$tmp/old.ipa" "http://8.163.69.242/glassmusic/GlassMusic-153-v0.1.17-unsigned.ipa"
+          test "$(sha256sum "$tmp/old.ipa" | awk '{print $1}')" = c9640d5de1816b08c352b955f6cd626af589905ccb46b5ceb83b4e0cf8009559
+          echo LIVE_CUTOVER_OK

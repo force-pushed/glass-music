@@ -42,14 +42,24 @@ struct SleepTimerSheet: View {
                             .foregroundStyle(Color.glassLabel)
                         LazyVGrid(columns: [GridItem(.adaptive(minimum: 94), spacing: 10)], spacing: 10) {
                             ForEach(options, id: \.self) { minutes in
+                                let active = isActive(minutes)
                                 Button {
                                     player.startSleepTimer(minutes: minutes)
                                     dismiss()
                                 } label: {
                                     VStack(alignment: .leading, spacing: 9) {
-                                        Image(systemName: "timer")
-                                            .font(.system(size: 17, weight: .medium))
-                                            .foregroundStyle(Color.glassAmber)
+                                        HStack {
+                                            Image(systemName: "timer")
+                                                .font(.system(size: 17, weight: .medium))
+                                                .foregroundStyle(Color.glassAmber)
+                                            Spacer(minLength: 0)
+                                            if active {
+                                                Image(systemName: "checkmark.circle.fill")
+                                                    .font(.system(size: 16, weight: .semibold))
+                                                    .foregroundStyle(Color.glassAmber)
+                                                    .accessibilityHidden(true)
+                                            }
+                                        }
                                         Text(String(format: NSLocalizedString("%d 分钟后关闭", comment: ""), minutes))
                                             .font(GlassFont.appFont(14, .semibold))
                                             .foregroundStyle(Color.glassLabel)
@@ -58,9 +68,14 @@ struct SleepTimerSheet: View {
                                     .frame(maxWidth: .infinity, minHeight: 64, alignment: .leading)
                                     .padding(12)
                                     .background { GlassPane(shape: RoundedRectangle(cornerRadius: 20, style: .continuous)) }
+                                    .overlay {
+                                        RoundedRectangle(cornerRadius: 20, style: .continuous)
+                                            .strokeBorder(active ? Color.glassAmber.opacity(0.55) : .clear, lineWidth: 1)
+                                    }
                                     .contentShape(Rectangle())
                                 }
                                 .buttonStyle(GlassPressButtonStyle())
+                                .accessibilityAddTraits(active ? .isSelected : [])
                             }
                         }
                     }
@@ -118,4 +133,9 @@ struct SleepTimerSheet: View {
         }
     }
 
+    private func isActive(_ minutes: Int) -> Bool {
+        guard let end = player.sleepTimerEndsAt else { return false }
+        let remaining = end.timeIntervalSinceNow
+        return remaining > 0 && remaining < TimeInterval(minutes * 60) + 5
+    }
 }

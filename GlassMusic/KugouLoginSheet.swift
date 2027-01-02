@@ -26,7 +26,7 @@ struct KugouLoginSheet: View {
                     .padding(.horizontal, 20)
                 }
 
-                LoginQRCard(title: "请使用酷狗音乐 App 扫码") {
+                LoginQRCard(title: glassLocalized("请使用酷狗音乐 App 扫码", "Scan with the Kugou Music app")) {
                     qrArea
                 } status: {
                     VStack(spacing: 10) {

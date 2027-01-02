@@ -647,46 +647,48 @@ private struct SourceEditorSheet: View {
 
     private var editorCard: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(glassLocalized("音源名称", "Source Name"))
-                .font(GlassFont.appFont(14, .semibold))
-                .foregroundStyle(Color.glassLabel)
-            TextField(glassLocalized("音源名称", "Source Name"), text: $draft.name)
-                .font(GlassFont.appFont(14))
-                .padding(.horizontal, 12)
-                .padding(.vertical, 10)
-                .background { RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.primary.opacity(0.045)) }
+            Group {
+                Text(glassLocalized("音源名称", "Source Name"))
+                    .font(GlassFont.appFont(14, .semibold))
+                    .foregroundStyle(Color.glassLabel)
+                TextField(glassLocalized("音源名称", "Source Name"), text: $draft.name)
+                    .font(GlassFont.appFont(14))
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 10)
+                    .background { RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.primary.opacity(0.045)) }
 
-            Text(glassLocalized("类型", "Type"))
-                .font(GlassFont.appFont(14, .semibold))
-                .foregroundStyle(Color.glassLabel)
-            TextField(glassLocalized("类型", "Type"), text: $draft.kind)
-                .font(GlassFont.appFont(14))
-                .padding(.horizontal, 12)
-                .padding(.vertical, 10)
-                .background { RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.primary.opacity(0.045)) }
+                Text(glassLocalized("类型", "Type"))
+                    .font(GlassFont.appFont(14, .semibold))
+                    .foregroundStyle(Color.glassLabel)
+                TextField(glassLocalized("类型", "Type"), text: $draft.kind)
+                    .font(GlassFont.appFont(14))
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 10)
+                    .background { RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.primary.opacity(0.045)) }
 
-            Divider().overlay(Color.glassComment.opacity(0.12))
-            Text(glassLocalized("适用平台", "Platform"))
-                .font(GlassFont.appFont(14, .semibold))
-                .foregroundStyle(Color.glassLabel)
-            Picker(glassLocalized("适用平台", "Platform"), selection: $draft.platform) {
-                ForEach(ThirdPartySourcePlatform.allCases) { platform in
-                    Text(platform.title).tag(platform)
+                Divider().overlay(Color.glassComment.opacity(0.12))
+                Text(glassLocalized("适用平台", "Platform"))
+                    .font(GlassFont.appFont(14, .semibold))
+                    .foregroundStyle(Color.glassLabel)
+                Picker(glassLocalized("适用平台", "Platform"), selection: $draft.platform) {
+                    ForEach(ThirdPartySourcePlatform.allCases) { platform in
+                        Text(platform.title).tag(platform)
+                    }
                 }
-            }
-            .pickerStyle(.segmented)
+                .pickerStyle(.segmented)
 
-            Picker(glassLocalized("音质", "Quality"), selection: $draft.quality) {
-                Text("128k").tag("128k")
-                Text("192k").tag("192k")
-                Text("320k").tag("320k")
-                Text("FLAC").tag("flac")
-                Text("FLAC 24-bit").tag("flac24bit")
-                Text("Hi-Res").tag("hires")
-                Text("Master").tag("master")
+                Picker(glassLocalized("音质", "Quality"), selection: $draft.quality) {
+                    Text("128k").tag("128k")
+                    Text("192k").tag("192k")
+                    Text("320k").tag("320k")
+                    Text("FLAC").tag("flac")
+                    Text("FLAC 24-bit").tag("flac24bit")
+                    Text("Hi-Res").tag("hires")
+                    Text("Master").tag("master")
+                }
+                .pickerStyle(.menu)
+                .tint(Color.glassAmber)
             }
-            .pickerStyle(.menu)
-            .tint(Color.glassAmber)
 
             Divider().overlay(Color.glassComment.opacity(0.12))
             if !draft.kind.lowercased().contains("script") {

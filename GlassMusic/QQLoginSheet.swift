@@ -67,7 +67,7 @@ struct QQQRLoginPanel: View {
     @State private var pollTask: Task<Void, Never>?
 
     var body: some View {
-        LoginQRCard(title: "登录 QQ 音乐，同步你的歌单") {
+        LoginQRCard(title: glassLocalized("登录 QQ 音乐，同步你的歌单", "Sign in to QQ Music to sync your playlists")) {
             qrArea
         } status: {
             statusView

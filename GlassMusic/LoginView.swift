@@ -32,7 +32,7 @@ struct LoginView: View {
         ZStack {
             GlassBackdrop(frosted: true)
             VStack(spacing: 14) {
-                LoginPlatformHeading(imageName: "BrandNetease", title: "登录网易云音乐") {
+                LoginPlatformHeading(imageName: "BrandNetease", title: glassLocalized("登录网易云音乐", "Sign in to NetEase Cloud Music")) {
                     dismiss()
                 }
                 .padding(.horizontal, 20)

@@ -131,9 +131,9 @@ struct SettingsCategoryDashboard: View {
                         .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
                     }
                     .buttonStyle(GlassPressButtonStyle(scale: 0.985))
-                    .accessibilityElement(children: .ignore)
                     .accessibilityLabel(Text(LocalizedStringKey(category.title)))
                     .accessibilityHint(Text(LocalizedStringKey(category.subtitle)))
+                    .accessibilityAddTraits(.isButton)
                     .accessibilityIdentifier("settings-category-" + category.rawValue)
                 }
             }

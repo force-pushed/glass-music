@@ -69,11 +69,13 @@ struct SectionOrderSheet: View {
         GlassNavigationStack {
             List {
                 Section("页面板块") {
-                    ForEach(order, id: \.self) { name in
+                    ForEach(Array(order.enumerated()), id: \.element) { index, name in
                         HStack(spacing: 12) {
-                            Image(systemName: "line.3.horizontal")
-                                .font(.system(size: 13, weight: .semibold))
-                                .foregroundStyle(Color.glassComment.opacity(0.55))
+                            Text("\(index + 1)")
+                                .font(GlassFont.appFont(14, .semibold, .monospaced))
+                                .foregroundStyle(Color.glassAmber)
+                                .frame(width: 36, height: 36)
+                                .background(Color.glassAmber.opacity(0.12), in: RoundedRectangle(cornerRadius: 12))
                             Text(name)
                                 .font(GlassFont.appFont(15))
                                 .foregroundStyle(Color.glassLabel)
@@ -90,11 +92,13 @@ struct SectionOrderSheet: View {
 
                 if let platformOrder {
                     Section("平台同步歌单顺序（所有界面同步）") {
-                        ForEach(platformOrder.wrappedValue, id: \.self) { rawValue in
+                        ForEach(Array(platformOrder.wrappedValue.enumerated()), id: \.element) { index, rawValue in
                             HStack(spacing: 12) {
-                                Image(systemName: "line.3.horizontal")
-                                    .font(.system(size: 13, weight: .semibold))
-                                    .foregroundStyle(Color.glassComment.opacity(0.55))
+                                Text("\(index + 1)")
+                                    .font(GlassFont.appFont(14, .semibold, .monospaced))
+                                    .foregroundStyle(Color.glassAmber)
+                                    .frame(width: 36, height: 36)
+                                    .background(Color.glassAmber.opacity(0.12), in: RoundedRectangle(cornerRadius: 12))
                                 Text(LocalizedStringKey(rawValue))
                                     .font(GlassFont.appFont(15))
                                     .foregroundStyle(Color.glassLabel)
@@ -109,7 +113,7 @@ struct SectionOrderSheet: View {
                 }
             }
             .environment(\.editMode, .constant(.active))
-            .listStyle(.plain)
+            .listStyle(.insetGrouped)
             .glassScrollContentBackgroundHidden()
             .background {
                 GlassBackdrop(frosted: true)
@@ -207,11 +211,13 @@ struct TabOrderSheet: View {
         GlassNavigationStack {
             List {
                 Section("底部标签栏") {
-                    ForEach(order, id: \.self) { name in
+                    ForEach(Array(order.enumerated()), id: \.element) { index, name in
                         HStack(spacing: 12) {
-                            Image(systemName: "line.3.horizontal")
-                                .font(.system(size: 13, weight: .semibold))
-                                .foregroundStyle(Color.glassComment.opacity(0.55))
+                            Text("\(index + 1)")
+                                .font(GlassFont.appFont(14, .semibold, .monospaced))
+                                .foregroundStyle(Color.glassAmber)
+                                .frame(width: 36, height: 36)
+                                .background(Color.glassAmber.opacity(0.12), in: RoundedRectangle(cornerRadius: 12))
                             Text(name)
                                 .font(GlassFont.appFont(15))
                                 .foregroundStyle(Color.glassLabel)
@@ -227,7 +233,7 @@ struct TabOrderSheet: View {
                 }
             }
             .environment(\.editMode, .constant(.active))
-            .listStyle(.plain)
+            .listStyle(.insetGrouped)
             .glassScrollContentBackgroundHidden()
             .background {
                 GlassBackdrop(frosted: true)

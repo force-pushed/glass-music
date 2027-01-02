@@ -70,17 +70,25 @@ struct RankSongRow: View {
 
     var body: some View {
         HStack(spacing: GlassListSpacing.row) {
-            Text("\(index + 1)")
-                .font(GlassFont.appFont(13, .bold, .rounded))
-                .foregroundStyle(index < 3 ? Color(red: 1.0, green: 0.78, blue: 0.35) : Color.white.opacity(0.52))
-                .frame(width: 22, alignment: .trailing)
+            VStack(spacing: 3) {
+                Text(String(format: "%02d", index + 1))
+                    .font(GlassFont.appFont(16, .bold, .rounded))
+                    .foregroundStyle(index < 3 ? Color(red: 1.0, green: 0.78, blue: 0.35) : Color.white.opacity(0.80))
+                if index < 3 {
+                    Capsule()
+                        .fill(Color(red: 1.0, green: 0.78, blue: 0.35))
+                        .frame(width: 14, height: 2)
+                }
+            }
+            .frame(minWidth: 30)
+            .accessibilityLabel(Text(glassLocalized("第 \(index + 1) 名", "Rank \(index + 1)")))
             // 玻璃只由下面这一层 GlassPane 画；关掉 SongCell 自带的行玻璃，否则「Apple 简洁」样式下会双层
             SongCell(song: song, suppressNativeCleanRowGlass: true, forceLightText: true, onTap: onTap)
         }
         // 内部的 SongCell 已经带了 rowVertical 的垂直留白，这一层只补水平方向，避免留白叠两份
         .padding(.horizontal, GlassListSpacing.row)
         .background {
-            GlassPane(shape: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            GlassPane(shape: RoundedRectangle(cornerRadius: 20, style: .continuous))
         }
         .padding(.vertical, GlassListSpacing.cardGap / 2)
     }

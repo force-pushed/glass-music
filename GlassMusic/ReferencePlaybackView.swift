@@ -104,14 +104,14 @@ struct ReferencePlaybackView: View {
     }
 
     private func playerPages(size: CGSize) -> some View {
-        let artworkSize = max(0, min(size.width - 64, min(size.height * 0.50, 390)))
+        let artworkSize = max(0, min(size.width - 48, min(size.height * 0.46, 390)))
         return PlayerPages(showLyrics: showLyrics) {
             coverPage(artworkSize: artworkSize)
         } lyrics: {
             lyricsPage
         }
         .modifier(PlayerArtwork(showLyrics: showLyrics, size: artworkSize) {
-            CoverImage(url: song?.coverURL, size: artworkSize, cornerRadius: 18,
+            CoverImage(url: song?.coverURL, size: artworkSize, cornerRadius: 22,
                        emptyHint: player.isBuffering ? "等待开始播放…" : nil)
                 .shadow(color: .black.opacity(0.46), radius: 36, y: 18)
         })
@@ -139,10 +139,10 @@ struct ReferencePlaybackView: View {
             .animation(reduceMotion ? nil : GlassMotion.settle.speed(motionRate), value: player.isPlaying)
 
             if showLyricPreview {
-            VStack(spacing: 5) {
+            VStack(alignment: .leading, spacing: 5) {
                 HStack(spacing: 9) {
                     Text(song?.name ?? "未在播放")
-                        .font(GlassFont.appFont(22, .bold))
+                        .font(GlassFont.appFont(26, .bold))
                         .foregroundStyle(primaryColor)
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
@@ -161,8 +161,8 @@ struct ReferencePlaybackView: View {
                     .lineLimit(1)
                     .truncationMode(.tail)
             }
-            .frame(maxWidth: 420)
-            .padding(.top, 22)
+            .frame(maxWidth: 420, alignment: .leading)
+            .padding(.top, 18)
             .modifier(AppleMusicLayoutTransform(entry: layoutEntry(.title)))
 
             MiniLyricsPreview(lines: previewLyrics, primary: primaryColor, secondary: secondaryColor) {
@@ -170,7 +170,10 @@ struct ReferencePlaybackView: View {
                 GlassHaptics.tap()
                 showLyrics = true
             }
-            .padding(.top, 18)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 8)
+            .background(secondaryColor.opacity(0.08), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .padding(.top, 12)
             .modifier(AppleMusicLayoutTransform(entry: layoutEntry(.previewLyric)))
             } else {
                 compactTrackHeader
@@ -179,7 +182,7 @@ struct ReferencePlaybackView: View {
 
             Spacer(minLength: 0)
         }
-        .padding(.horizontal, 32)
+        .padding(.horizontal, 24)
     }
 
     private var compactTrackHeader: some View {
@@ -354,13 +357,14 @@ struct ReferencePlaybackView: View {
         VStack(spacing: 15) {
             ReferenceScrubber()
                 .modifier(AppleMusicLayoutTransform(entry: layoutEntry(.progress)))
-            HStack(spacing: 28) {
+            HStack(spacing: 26) {
                 Button {
                     GlassHaptics.tap()
                     player.previous()
                 } label: {
                     Image(systemName: "backward.fill")
                         .font(.system(size: 25, weight: .semibold))
+                        .frame(width: 48, height: 48)
                 }
                 .buttonStyle(.plain)
                 .modifier(AppleMusicLayoutTransform(entry: layoutEntry(.previous)))
@@ -372,6 +376,7 @@ struct ReferencePlaybackView: View {
                     PlayPauseMorphIcon(isPlaying: player.isPlaying, size: 24)
                         .frame(width: 66, height: 66)
                         .foregroundStyle(primaryColor)
+                        .background(primaryColor.opacity(0.13), in: Circle())
                 }
                 .buttonStyle(GlassPressButtonStyle(scale: 0.92))
                 .modifier(AppleMusicLayoutTransform(entry: layoutEntry(.play)))
@@ -382,6 +387,7 @@ struct ReferencePlaybackView: View {
                 } label: {
                     Image(systemName: "forward.fill")
                         .font(.system(size: 25, weight: .semibold))
+                        .frame(width: 48, height: 48)
                 }
                 .buttonStyle(.plain)
                 .modifier(AppleMusicLayoutTransform(entry: layoutEntry(.next)))
@@ -396,7 +402,7 @@ struct ReferencePlaybackView: View {
                     .transition(.opacity.combined(with: .move(edge: .bottom)))
             }
 
-            HStack(spacing: 48) {
+            HStack(spacing: 24) {
                 referenceActionButton(icon: "quote.bubble", active: showLyrics) {
                     guard !lyrics.isEmpty else { return }
                     showLyrics.toggle()
@@ -425,8 +431,8 @@ struct ReferencePlaybackView: View {
             Image(systemName: icon)
                 .font(.system(size: 18, weight: .semibold))
                 .foregroundStyle(active ? accentColor : primaryColor.opacity(0.78))
-                .frame(width: 58, height: 58)
-                .background { GlassPane(shape: Circle(), forceLiquid: true) }
+                .frame(width: 48, height: 48)
+                .background(active ? accentColor.opacity(0.15) : primaryColor.opacity(0.08), in: Circle())
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

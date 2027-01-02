@@ -33,17 +33,19 @@ struct ProfileFavoritesSheet: View {
                     EmptyStateView(icon: "heart", text: "还没有收藏歌曲，去点亮红心吧")
                 } else {
                     ScrollView {
-                        LazyVStack(spacing: GlassListSpacing.tightGap) {
+                        LazyVStack(spacing: 8) {
+                            CollectionIntro(title: glassLocalized("音乐收藏", "Favorites"), subtitle: glassSongCountText(allSongs.count), coverURL: allSongs.first?.coverURL, icon: "heart")
+                                .padding(.bottom, 8)
                             ForEach(Array(allSongs.enumerated()), id: \.element.identityKey) { index, song in
                                 SongCell(song: song, glassRow: true) {
                                     GlassHaptics.tap()
                                     player.play(songs: allSongs, startAt: index)
                                 }
-                                .padding(.horizontal, 16)
-                                .padding(.vertical, 4)
+
                             }
                         }
-                        .padding(.top, 8)
+                        .padding(.horizontal, 20)
+                        .padding(.top, 12)
                         .padding(.bottom, 40)
                     }
                     .glassScrollIndicatorsHidden()

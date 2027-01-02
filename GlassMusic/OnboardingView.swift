@@ -27,6 +27,22 @@ struct OnboardingView: View {
                 .ignoresSafeArea()
 
             VStack(spacing: 0) {
+                HStack {
+                    Text("Glass Music")
+                        .font(GlassFont.appFont(15, .semibold))
+                        .foregroundStyle(Color.glassLabel)
+                    Spacer()
+                    Picker("语言", selection: $languageRaw) {
+                        ForEach(AppLanguage.allCases) { language in
+                            Text(language.title).tag(language.rawValue)
+                        }
+                    }
+                    .pickerStyle(.menu)
+                    .tint(Color.glassHighlight)
+                }
+                .padding(.horizontal, 20)
+                .padding(.vertical, 8)
+
                 TabView(selection: $page) {
                     welcomePage.tag(0)
                     diyPage.tag(1)
@@ -36,23 +52,13 @@ struct OnboardingView: View {
                 .tabViewStyle(.page(indexDisplayMode: .never))
                 .animation(.easeInOut(duration: 0.3), value: page)
 
-                // 底部控制区
                 bottomBar
-                    .padding(.horizontal, 24)
-                    .padding(.top, 6)
-                    .padding(.bottom, 24)
+                    .padding(16)
+                    .background { GlassPane(shape: RoundedRectangle(cornerRadius: 20, style: .continuous)) }
+                    .padding(.horizontal, 20)
+                    .padding(.vertical, 10)
             }
-            .overlay(alignment: .topTrailing) {
-                Picker("语言", selection: $languageRaw) {
-                    ForEach(AppLanguage.allCases) { language in
-                        Text(language.title).tag(language.rawValue)
-                    }
-                }
-                .pickerStyle(.menu)
-                .tint(Color.glassHighlight)
-                .padding(.top, 14)
-                .padding(.trailing, 18)
-            }
+
         }
     }
 
@@ -62,6 +68,10 @@ struct OnboardingView: View {
         VStack(spacing: 16) {
             // 分页圆点指示器
             HStack(spacing: 8) {
+                Text("\(page + 1) / \(totalPages)")
+                    .font(GlassFont.appFont(12, .semibold, .monospaced))
+                    .foregroundStyle(Color.glassComment)
+                Spacer(minLength: 6)
                 ForEach(0..<totalPages, id: \.self) { i in
                     Capsule()
                         .fill(i == page ? Color.glassHighlight : Color.glassLabel.opacity(0.22))
@@ -167,38 +177,43 @@ struct OnboardingView: View {
     // MARK: 第 1 页 · 欢迎
 
     private var welcomePage: some View {
-        VStack(spacing: 24) {
-            Spacer()
-            // 圣诞版 App 图标（玻璃球 + 白音符 + 圣诞帽 + 雪花）
-            Image("OnboardingLogoXmas")
-                .resizable()
-                .scaledToFill()
-                .frame(width: 132, height: 132)
-                .clipShape(RoundedRectangle(cornerRadius: 30, style: .continuous))
-                .shadow(color: Color.glassHighlight.opacity(0.45), radius: 24, y: 12)
-                .padding(.bottom, 6)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                // 圣诞版 App 图标（玻璃球 + 白音符 + 圣诞帽 + 雪花）
+                Image("OnboardingLogoXmas")
+                    .resizable()
+                    .scaledToFill()
+                    .frame(width: 112, height: 112)
+                    .clipShape(RoundedRectangle(cornerRadius: 30, style: .continuous))
+                    .shadow(color: Color.glassHighlight.opacity(0.45), radius: 24, y: 12)
+                    .padding(.bottom, 6)
 
-            Text(isEnglish ? "Welcome to Glass Music" : "欢迎使用 Glass Music")
-                .font(GlassFont.appFont(30, .bold))
-                .foregroundStyle(Color.glassLabel)
+                Text(isEnglish ? "Welcome to Glass Music" : "欢迎使用 Glass Music")
+                    .font(GlassFont.appFont(30, .bold))
+                    .foregroundStyle(Color.glassLabel)
 
-            Text(isEnglish ? "Native Liquid Glass on iOS 26 · NetEase Cloud Music / QQ Music / Kugou\nPure SwiftUI · Fully open source" : "iOS 26 原生液态玻璃 · 聚合网易云 / QQ / 酷狗\n纯 SwiftUI · 完全开源")
-                .font(GlassFont.appFont(15))
-                .foregroundStyle(Color.glassSecondary)
-                .multilineTextAlignment(.center)
+                Text(isEnglish ? "Native Liquid Glass on iOS 26 · NetEase Cloud Music / QQ Music / Kugou\nPure SwiftUI · Fully open source" : "iOS 26 原生液态玻璃 · 聚合网易云 / QQ / 酷狗\n纯 SwiftUI · 完全开源")
+                    .font(GlassFont.appFont(15))
+                    .foregroundStyle(Color.glassSecondary)
+                    .multilineTextAlignment(.leading)
 
-                .lineSpacing(6)
+                    .lineSpacing(6)
 
-                HStack(spacing: 8) {
-                    featureChip(icon: "sparkles", title: isEnglish ? "Liquid Glass" : "液态玻璃")
-                    featureChip(icon: "music.note.list", title: isEnglish ? "3 platforms" : "三平台聚合")
-                    featureChip(icon: "chevron.left.forwardslash.chevron.right", title: isEnglish ? "Open source" : "完全开源")
-                }
-                .padding(.top, 2)
-            Spacer()
-            Spacer()
+                    VStack(alignment: .leading, spacing: 8) {
+                        featureChip(icon: "sparkles", title: isEnglish ? "Liquid Glass" : "液态玻璃")
+                        featureChip(icon: "music.note.list", title: isEnglish ? "3 platforms" : "三平台聚合")
+                        featureChip(icon: "chevron.left.forwardslash.chevron.right", title: isEnglish ? "Open source" : "完全开源")
+                    }
+                    .padding(.top, 2)
+            }
+            .padding(18)
+            .frame(maxWidth: 540, alignment: .leading)
+            .background { GlassPane(shape: RoundedRectangle(cornerRadius: 20, style: .continuous)) }
+            .padding(.horizontal, 20)
+            .padding(.vertical, 10)
+            .frame(maxWidth: .infinity)
         }
-        .padding(.horizontal, 32)
+        .glassScrollIndicatorsHidden()
     }
 
     /// 欢迎页的小标签：圆角胶囊 + 淡描边
@@ -211,7 +226,7 @@ struct OnboardingView: View {
         }
         .foregroundStyle(Color.glassLabel.opacity(0.85))
         .padding(.horizontal, 10)
-        .frame(height: 26)
+        .frame(minHeight: 32)
         .background(Capsule().fill(Color.glassCard.opacity(0.6)))
         .overlay(Capsule().strokeBorder(Color.white.opacity(0.22), lineWidth: 0.6))
     }
@@ -219,42 +234,46 @@ struct OnboardingView: View {
     // MARK: 第 2 页 · DIY 美化
 
     private var diyPage: some View {
-        VStack(spacing: 20) {
-            Spacer()
-            Image(systemName: "paintpalette.fill")
-                .font(.system(size: 30, weight: .semibold))
-                .foregroundStyle(.white)
-                .frame(width: 72, height: 72)
-                .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(LinearGradient.glassAccent))
-                .glassCardShadow(radius: 12, y: 6)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                Image(systemName: "paintpalette.fill")
+                    .font(.system(size: 30, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .frame(width: 56, height: 56)
+                    .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(LinearGradient.glassAccent))
+                    .glassCardShadow(radius: 12, y: 6)
 
-            Text(isEnglish ? "Your player, your rules" : "你的播放器，你做主")
-                .font(GlassFont.appFont(26, .bold))
-                .foregroundStyle(Color.glassLabel)
+                Text(isEnglish ? "Your player, your rules" : "你的播放器，你做主")
+                    .font(GlassFont.appFont(26, .bold))
+                    .foregroundStyle(Color.glassLabel)
 
-            Text(isEnglish ? "Customize everything from the global theme to each player component" : "从全局主题到播放器每个组件，全部可以自定义")
-                .font(GlassFont.appFont(14))
-                .foregroundStyle(Color.glassSecondary)
+                Text(isEnglish ? "Customize everything from the global theme to each player component" : "从全局主题到播放器每个组件，全部可以自定义")
+                    .font(GlassFont.appFont(14))
+                    .foregroundStyle(Color.glassSecondary)
 
-            VStack(spacing: 12) {
-                diyRow(icon: "circle.hexagongrid.fill", tint: Color.glassHighlight,
-                       title: isEnglish ? "Global Theme Colors" : "全局主题色盘",
-                       detail: isEnglish ? "Nine themes and custom colors across the app" : "9 套主题一键换肤，色盘任选颜色，全 App 跟随")
-                diyRow(icon: "photo.on.rectangle.angled", tint: .glassSage,
-                       title: isEnglish ? "Custom Wallpaper Library" : "自定义壁纸库",
-                       detail: isEnglish ? "Switch wallpapers anytime with synchronized backgrounds" : "多张壁纸随时切换，深浅两套背景，全局同步")
-                diyRow(icon: "slider.horizontal.3", tint: Color(red: 0.39, green: 0.71, blue: 0.96),
-                       title: isEnglish ? "Flexible Player Layout" : "底部布局自由拖动",
-                       detail: isEnglish ? "Position and scale the progress bar, buttons, and indicator" : "进度条 / 按钮 / 指示线任意摆放缩放")
-                diyRow(icon: "text.quote", tint: Color(red: 0.96, green: 0.56, blue: 0.70),
-                       title: isEnglish ? "Fully Customizable Lyrics" : "歌词全套定制",
-                       detail: isEnglish ? "Colors / gradients / glow / blur" : "颜色 / 渐变 / 发光 / 模糊")
+                VStack(spacing: 12) {
+                    diyRow(icon: "circle.hexagongrid.fill", tint: Color.glassHighlight,
+                           title: isEnglish ? "Global Theme Colors" : "全局主题色盘",
+                           detail: isEnglish ? "Nine themes and custom colors across the app" : "9 套主题一键换肤，色盘任选颜色，全 App 跟随")
+                    diyRow(icon: "photo.on.rectangle.angled", tint: .glassSage,
+                           title: isEnglish ? "Custom Wallpaper Library" : "自定义壁纸库",
+                           detail: isEnglish ? "Switch wallpapers anytime with synchronized backgrounds" : "多张壁纸随时切换，深浅两套背景，全局同步")
+                    diyRow(icon: "slider.horizontal.3", tint: Color(red: 0.39, green: 0.71, blue: 0.96),
+                           title: isEnglish ? "Flexible Player Layout" : "底部布局自由拖动",
+                           detail: isEnglish ? "Position and scale the progress bar, buttons, and indicator" : "进度条 / 按钮 / 指示线任意摆放缩放")
+                    diyRow(icon: "text.quote", tint: Color(red: 0.96, green: 0.56, blue: 0.70),
+                           title: isEnglish ? "Fully Customizable Lyrics" : "歌词全套定制",
+                           detail: isEnglish ? "Colors / gradients / glow / blur" : "颜色 / 渐变 / 发光 / 模糊")
+                }
             }
-            .padding(.horizontal, 28)
-
-            Spacer()
-            Spacer()
+            .padding(18)
+            .frame(maxWidth: 540, alignment: .leading)
+            .background { GlassPane(shape: RoundedRectangle(cornerRadius: 20, style: .continuous)) }
+            .padding(.horizontal, 20)
+            .padding(.vertical, 10)
+            .frame(maxWidth: .infinity)
         }
+        .glassScrollIndicatorsHidden()
     }
 
     private func diyRow(icon: String, tint: Color, title: String, detail: String) -> some View {
@@ -295,39 +314,43 @@ struct OnboardingView: View {
     // MARK: 第 3 页 · 三平台
 
     private var platformPage: some View {
-        VStack(spacing: 20) {
-            Spacer()
-            Image(systemName: "arrow.left.arrow.right")
-                .font(.system(size: 30, weight: .semibold))
-                .foregroundStyle(.white)
-                .frame(width: 72, height: 72)
-                .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(LinearGradient.glassAccent))
-                .glassCardShadow(radius: 12, y: 6)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                Image(systemName: "arrow.left.arrow.right")
+                    .font(.system(size: 30, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .frame(width: 56, height: 56)
+                    .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(LinearGradient.glassAccent))
+                    .glassCardShadow(radius: 12, y: 6)
 
-            Text(isEnglish ? "Three platforms, one app for all your music" : "三平台聚合，一个 App 全听遍")
-                .font(GlassFont.appFont(26, .bold))
-                .foregroundStyle(Color.glassLabel)
+                Text(isEnglish ? "Three platforms, one app for all your music" : "三平台聚合，一个 App 全听遍")
+                    .font(GlassFont.appFont(26, .bold))
+                    .foregroundStyle(Color.glassLabel)
 
-            Text(isEnglish ? "Sync playlists from NetEase Cloud Music, QQ Music, and Kugou" : "网易云 + QQ 音乐 + 酷狗歌单同步")
-                .font(GlassFont.appFont(14))
-                .foregroundStyle(Color.glassSecondary)
+                Text(isEnglish ? "Sync playlists from NetEase Cloud Music, QQ Music, and Kugou" : "网易云 + QQ 音乐 + 酷狗歌单同步")
+                    .font(GlassFont.appFont(14))
+                    .foregroundStyle(Color.glassSecondary)
 
-            VStack(spacing: 12) {
-                platformRow(imageName: "BrandNetease", tint: Color(red: 0.87, green: 0.23, blue: 0.23),
-                            title: isEnglish ? "NetEase Cloud Music" : "网易云音乐",
-                            detail: isEnglish ? "Scan or sign in on the web to sync playlists, favorites, charts, and VIP status" : "扫码 / 网页登录，同步歌单、收藏、听歌排行、VIP")
-                platformRow(imageName: "BrandQQ", tint: Color(red: 0.13, green: 0.51, blue: 0.95),
-                            title: isEnglish ? "QQ Music" : "QQ 音乐",
-                            detail: isEnglish ? "Scan, sign in on the web, or use a Cookie to sync playlists and VIP status" : "扫码 / 网页 / Cookie 登录，同步歌单与 VIP")
-                platformRow(imageName: "BrandKugou", tint: Color(red: 0.12, green: 0.55, blue: 1.0),
-                            title: isEnglish ? "Kugou Music" : "酷狗音乐",
-                            detail: isEnglish ? "Sign in to sync cloud playlists and search Kugou songs" : "登录同步云端歌单，并支持酷狗歌曲搜索")
+                VStack(spacing: 12) {
+                    platformRow(imageName: "BrandNetease", tint: Color(red: 0.87, green: 0.23, blue: 0.23),
+                                title: isEnglish ? "NetEase Cloud Music" : "网易云音乐",
+                                detail: isEnglish ? "Scan or sign in on the web to sync playlists, favorites, charts, and VIP status" : "扫码 / 网页登录，同步歌单、收藏、听歌排行、VIP")
+                    platformRow(imageName: "BrandQQ", tint: Color(red: 0.13, green: 0.51, blue: 0.95),
+                                title: isEnglish ? "QQ Music" : "QQ 音乐",
+                                detail: isEnglish ? "Scan, sign in on the web, or use a Cookie to sync playlists and VIP status" : "扫码 / 网页 / Cookie 登录，同步歌单与 VIP")
+                    platformRow(imageName: "BrandKugou", tint: Color(red: 0.12, green: 0.55, blue: 1.0),
+                                title: isEnglish ? "Kugou Music" : "酷狗音乐",
+                                detail: isEnglish ? "Sign in to sync cloud playlists and search Kugou songs" : "登录同步云端歌单，并支持酷狗歌曲搜索")
+                }
             }
-            .padding(.horizontal, 28)
-
-            Spacer()
-            Spacer()
+            .padding(18)
+            .frame(maxWidth: 540, alignment: .leading)
+            .background { GlassPane(shape: RoundedRectangle(cornerRadius: 20, style: .continuous)) }
+            .padding(.horizontal, 20)
+            .padding(.vertical, 10)
+            .frame(maxWidth: .infinity)
         }
+        .glassScrollIndicatorsHidden()
     }
 
     private func platformRow(imageName: String, tint: Color, title: String, detail: String) -> some View {
@@ -366,45 +389,48 @@ struct OnboardingView: View {
     // MARK: 第 4 页 · 免责确认
 
     private var disclaimerPage: some View {
-        VStack(spacing: 18) {
-            Spacer()
-            Image(systemName: "checkmark.shield.fill")
-                .font(.system(size: 30, weight: .semibold))
-                .foregroundStyle(.white)
-                .frame(width: 72, height: 72)
-                .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(LinearGradient.glassAccent))
-                .glassCardShadow(radius: 12, y: 6)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                Image(systemName: "checkmark.shield.fill")
+                    .font(.system(size: 30, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .frame(width: 56, height: 56)
+                    .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(LinearGradient.glassAccent))
+                    .glassCardShadow(radius: 12, y: 6)
 
-            Text(isEnglish ? "Disclaimer" : "免责声明")
-                .font(GlassFont.appFont(24, .bold))
-                .foregroundStyle(Color.glassLabel)
+                Text(isEnglish ? "Disclaimer" : "免责声明")
+                    .font(GlassFont.appFont(24, .bold))
+                    .foregroundStyle(Color.glassLabel)
 
-            VStack(alignment: .leading, spacing: 10) {
-                Text(isEnglish ? "· Glass Music is for personal learning and research only. Commercial and illegal use is prohibited." : "· Glass Music 只用作个人学习研究，禁止用于商业及非法用途，如产生法律纠纷与本人无关。")
-                Text(isEnglish ? "· Music APIs come from open-source GitHub projects. This app does not store audio. Please support official music services." : "· 音乐 API 来自于 GitHub 开源项目（非官方版 API），本软件不提供任何音频存储服务，如需下载音频，请支持正版！")
-                Text(isEnglish ? "· Music copyrights belong to their respective platforms. Glass Music assumes no related legal liability." : "· 音乐版权归各网站所有，本站不承担任何法律责任和连带责任。")
+                VStack(alignment: .leading, spacing: 10) {
+                    Text(isEnglish ? "· Glass Music is for personal learning and research only. Commercial and illegal use is prohibited." : "· Glass Music 只用作个人学习研究，禁止用于商业及非法用途，如产生法律纠纷与本人无关。")
+                    Text(isEnglish ? "· Music APIs come from open-source GitHub projects. This app does not store audio. Please support official music services." : "· 音乐 API 来自于 GitHub 开源项目（非官方版 API），本软件不提供任何音频存储服务，如需下载音频，请支持正版！")
+                    Text(isEnglish ? "· Music copyrights belong to their respective platforms. Glass Music assumes no related legal liability." : "· 音乐版权归各网站所有，本站不承担任何法律责任和连带责任。")
+                }
+                .font(GlassFont.appFont(13))
+                .foregroundStyle(Color.glassSecondary)
+                .lineSpacing(5)
+                .padding(18)
+                .background(
+                    RoundedRectangle(cornerRadius: 20, style: .continuous)
+                        .fill(Color.glassCard.opacity(0.75))
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 20, style: .continuous)
+                        .strokeBorder(Color.glassHighlight.opacity(0.25), lineWidth: 1)
+                )
+
+                Text(isEnglish ? "Enter the exact text shown below to continue" : "请按输入框上方的提示，完整输入指定文字后进入软件")
+                    .font(GlassFont.appFont(12))
+                    .foregroundStyle(Color.glassSecondary.opacity(0.8))
             }
-            .font(GlassFont.appFont(13))
-            .foregroundStyle(Color.glassSecondary)
-            .lineSpacing(5)
             .padding(18)
-            .background(
-                RoundedRectangle(cornerRadius: 22, style: .continuous)
-                    .fill(Color.glassCard.opacity(0.75))
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 22, style: .continuous)
-                    .strokeBorder(Color.glassHighlight.opacity(0.25), lineWidth: 1)
-            )
-            .padding(.horizontal, 28)
-
-            Text(isEnglish ? "Enter the exact text shown above to continue" : "请按输入框上方的提示，完整输入指定文字后进入软件")
-                .font(GlassFont.appFont(12))
-                .foregroundStyle(Color.glassSecondary.opacity(0.8))
-
-            Spacer()
-            Spacer()
+            .frame(maxWidth: 540, alignment: .leading)
+            .background { GlassPane(shape: RoundedRectangle(cornerRadius: 20, style: .continuous)) }
+            .padding(.horizontal, 20)
+            .padding(.vertical, 10)
+            .frame(maxWidth: .infinity)
         }
-        .padding(.horizontal, 20)
+        .glassScrollIndicatorsHidden()
     }
 }

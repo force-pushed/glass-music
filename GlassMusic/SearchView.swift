@@ -86,6 +86,7 @@ enum SearchResultType: String, CaseIterable, Identifiable {
 }
 
 struct SearchView: View {
+    @Environment(\.sizeCategory) private var sizeCategory
     @EnvironmentObject private var theme: ThemeStore
     @EnvironmentObject private var player: PlayerManager
     @EnvironmentObject private var auth: AuthStore
@@ -136,8 +137,8 @@ struct SearchView: View {
             VStack(spacing: 0) {
                 headerTitle
                     .padding(.horizontal, 20)
-                    .padding(.top, 8)
-                    .padding(.bottom, 10)
+                    .padding(.top, 10)
+                    .padding(.bottom, 16)
                     .tabComponentEntrance(0)
 
                 searchField
@@ -221,9 +222,16 @@ struct SearchView: View {
 
     private var headerTitle: some View {
         HStack(alignment: .center, spacing: 10) {
-            Text("搜索")
-                .font(GlassFont.appFont(32, .bold))
-                .foregroundStyle(Color.glassAmber)
+            VStack(alignment: .leading, spacing: 3) {
+                Text("搜索")
+                    .font(GlassFont.appFont(32, .bold))
+                    .foregroundStyle(Color.glassLabel)
+                    .accessibilityAddTraits(.isHeader)
+                Text(glassLocalized("寻找你喜欢的音乐", "Find the music you love"))
+                    .font(GlassFont.appFont(12, .medium))
+                    .foregroundStyle(Color.glassComment)
+                    .lineLimit(2)
+            }
             Spacer(minLength: 0)
             Button {
                 GlassHaptics.tap()
@@ -255,12 +263,13 @@ struct SearchView: View {
                         .font(.system(size: 10, weight: .bold))
                         .foregroundStyle(Color.glassComment)
                 }
-                .padding(.horizontal, 9)
-                .padding(.vertical, 6)
-                .background { GlassPane(shape: Capsule()) }
+                .padding(.horizontal, 10)
+                .frame(minHeight: 44)
+                .background { GlassSurface(shape: Capsule()) }
                 .overlay { Capsule().strokeBorder(Color.white.opacity(0.14), lineWidth: 0.8) }
             }
             .buttonStyle(GlassPressButtonStyle(scale: 0.94))
+            .accessibilityLabel(Text(glassLocalized("搜索平台：", "Search platform: ") + glassPlatformName(provider)))
             .disabled(searchProviders.count < 2)
             .overlay(alignment: .topTrailing) {
                 if showSearchProviderSwitcher {
@@ -371,13 +380,12 @@ struct SearchView: View {
             )
             .frame(height: 32)
             .frame(maxWidth: .infinity)
-            ZStack {
-                if searching {
-                    GlassLoader(size: .compact)
-                }
+            if searching {
+                GlassLoader(size: .compact)
+                    .frame(width: 20, height: 22)
+                    .accessibilityHidden(true)
             }
-            .frame(width: 20, height: 22)
-            ZStack {
+            if !keyword.isEmpty {
                 Button {
                     keyword = ""
                     songResults = []
@@ -388,14 +396,14 @@ struct SearchView: View {
                     cancelSearch()
                 } label: {
                     Image(systemName: "xmark.circle.fill")
-                        .font(.system(size: 15))
-                        .foregroundStyle(Color.glassComment.opacity(0.85))
+                        .font(.system(size: 16))
+                        .foregroundStyle(Color.glassComment)
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .opacity(keyword.isEmpty ? 0 : 1)
-                .disabled(keyword.isEmpty)
+                .accessibilityLabel(Text(glassLocalized("清除搜索", "Clear search")))
             }
-            .frame(width: 20, height: 22)
             Button {
                 // 先提交拼音再读取，避免组字中读到旧值或输入被清空
                 let text = searchController.commit()
@@ -407,21 +415,23 @@ struct SearchView: View {
             } label: {
                 Text("搜索")
                     .font(GlassFont.appFont(13, .semibold))
-                    .foregroundStyle(Color.glassAmber)
-                    .padding(.horizontal, 13)
-                    .padding(.vertical, 6)
-                    .background { GlassPane(shape: Capsule()) }
+                    .foregroundStyle(Color.glassLabel)
+                    .padding(.horizontal, 11)
+                    .frame(minWidth: 48, minHeight: 44)
+                    .background {
+                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            .fill(Color.glassAmber.opacity(0.15))
+                    }
             }
             .buttonStyle(GlassPressButtonStyle(scale: 0.9))
-            .frame(width: 54, height: 30)
+            .fixedSize(horizontal: true, vertical: false)
         }
-        .padding(.horizontal, 15)
-        .padding(.vertical, 6)
+        .padding(.leading, 14)
+        .padding(.trailing, 5)
+        .padding(.vertical, 5)
         .background {
-            GlassPane(shape: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            GlassSurface(shape: RoundedRectangle(cornerRadius: 20, style: .continuous))
         }
-        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .glassCardShadow(radius: 4, y: 2)
         .frame(maxWidth: .infinity)
     }
 
@@ -493,30 +503,28 @@ struct SearchView: View {
                         .font(GlassFont.appFont(13, .semibold))
                         .foregroundStyle(resultType == type ? Color.glassLabel : Color.glassComment)
                         .frame(maxWidth: .infinity)
-                        .padding(.vertical, 8)
-                        .background {
+                        .frame(minHeight: 44)
+                        .background(alignment: .bottom) {
                             if resultType == type {
-                                Capsule().fill(.white.opacity(colorScheme == .dark ? 0.24 : 0.20))
+                                Capsule()
+                                    .fill(Color.glassAmber)
+                                    .frame(width: 26, height: 3)
                             }
                         }
                 }
                 .buttonStyle(.plain)
+                .accessibilityAddTraits(resultType == type ? [.isSelected] : [])
             }
         }
-        .padding(4)
-        .background {
-            GlassSurface(shape: Capsule())
-        }
-        .clipShape(Capsule())
         .padding(.horizontal, 20)
-        .padding(.bottom, 4)
+        .padding(.bottom, 8)
     }
 
     // MARK: - 热搜（排名卡片）
 
     private var hotSection: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
+            VStack(alignment: .leading, spacing: 22) {
                 SearchHistorySection { word in
                     keyword = word
                     searchController.dismissKeyboard()
@@ -526,35 +534,39 @@ struct SearchView: View {
                 }
                 .tabComponentEntrance(2)
 
-                // 热搜榜：一张玻璃卡，标题在卡片内，两栏排列（左 1..n/2，右 n/2+1..n）
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(glassLocalized("热搜榜", "Trending"))
-                        .font(GlassFont.appFont(16, .bold))
-                        .foregroundStyle(Color.glassLabel)
-                        .padding(.horizontal, 4)
-                        .padding(.bottom, 2)
+                VStack(alignment: .leading, spacing: 12) {
+                    HStack(alignment: .firstTextBaseline) {
+                        Text(glassLocalized("热搜榜", "Trending"))
+                            .font(GlassFont.appFont(20, .bold))
+                            .foregroundStyle(Color.glassLabel)
+                            .accessibilityAddTraits(.isHeader)
+                        Spacer()
+                        Image(systemName: "chart.line.uptrend.xyaxis")
+                            .font(.system(size: 16, weight: .semibold))
+                            .foregroundStyle(Color.glassAmber)
+                            .accessibilityHidden(true)
+                    }
 
                     if hotWords.isEmpty {
                         LoadingStateView(compact: true)
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 18)
                     } else {
-                        let half = (hotWords.count + 1) / 2
-                        HStack(alignment: .top, spacing: 10) {
-                            VStack(alignment: .leading, spacing: 0) {
-                                ForEach(Array(hotWords.prefix(half).enumerated()), id: \.offset) { index, word in
-                                    hotRow(index: index, word: word)
-                                }
-                            }
-                            VStack(alignment: .leading, spacing: 0) {
-                                ForEach(Array(hotWords.dropFirst(half).enumerated()), id: \.offset) { offset, word in
-                                    hotRow(index: hotRankIndex(offset: offset, half: half), word: word)
-                                }
+                        if let first = hotWords.first {
+                            trendingFeatured(first)
+                        }
+                        let columns = sizeCategory.isAccessibilityCategory
+                            ? [GridItem(.flexible())]
+                            : [GridItem(.adaptive(minimum: 145), spacing: 10)]
+                        LazyVGrid(columns: columns, alignment: .leading, spacing: 2) {
+                            ForEach(Array(hotWords.dropFirst().enumerated()), id: \.offset) { offset, word in
+                                hotRow(index: offset + 1, word: word)
                             }
                         }
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 6)
-                        .background { GlassPane(shape: RoundedRectangle(cornerRadius: 20, style: .continuous)) }
+                        .padding(10)
+                        .background {
+                            GlassSurface(shape: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                        }
                     }
                 }
                 .tabComponentEntrance(3)
@@ -581,29 +593,73 @@ struct SearchView: View {
         .glassScrollDismissesKeyboard()
     }
 
+    private func trendingFeatured(_ word: String) -> some View {
+        Button {
+            GlassHaptics.tap()
+            keyword = word
+            searchController.dismissKeyboard()
+            debounceTask?.cancel()
+            Task { await startSearch(word) }
+        } label: {
+            HStack(spacing: 14) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .fill(LinearGradient(colors: hotRankColors[0], startPoint: .topLeading, endPoint: .bottomTrailing))
+                    Text("01")
+                        .font(GlassFont.appFont(24, .bold, .rounded))
+                        .foregroundStyle(.white)
+                }
+                .frame(width: 56, height: 56)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(glassLocalized("当前最热", "Top search"))
+                        .font(GlassFont.appFont(11, .semibold))
+                        .foregroundStyle(Color.glassComment)
+                    Text(word)
+                        .font(GlassFont.appFont(19, .bold))
+                        .foregroundStyle(Color.glassLabel)
+                        .lineLimit(2)
+                }
+                Spacer(minLength: 8)
+                Image(systemName: "arrow.up.right")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(Color.glassAmber)
+            }
+            .padding(12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background {
+                GlassSurface(shape: RoundedRectangle(cornerRadius: 20, style: .continuous))
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(GlassPressButtonStyle(scale: 0.98))
+        .accessibilityIdentifier("search-featured-trending")
+    }
+
     /// 热门歌单：两列网格（大封面 + 名称 + 首数），比横滑条更能填满页面
     private var hotPlaylistGrid: some View {
-        let side = (min(UIScreen.main.bounds.width, 860) - 40 - 12) / 2
-        return VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline) {
                 Text(glassLocalized("热门歌单", "Popular Playlists"))
-                    .font(GlassFont.appFont(16, .bold))
+                    .font(GlassFont.appFont(20, .bold))
                     .foregroundStyle(Color.glassLabel)
+                    .accessibilityAddTraits(.isHeader)
                 Spacer()
                 Text(glassLocalized("\(min(hotPlaylists.count, 6)) 个", "\(min(hotPlaylists.count, 6)) lists"))
                     .font(GlassFont.appFont(11))
                     .foregroundStyle(Color.glassComment)
             }
             .padding(.horizontal, 4)
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 14) {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: sizeCategory.isAccessibilityCategory ? 220 : 142), spacing: 12)], alignment: .leading, spacing: 18) {
                 ForEach(hotPlaylists.prefix(6)) { playlist in
                     Button {
                         GlassHaptics.tap()
                         selectedPlaylist = playlist
                     } label: {
                         VStack(alignment: .leading, spacing: 7) {
-                            CoverImage(url: playlist.coverURL, size: max(120, side), cornerRadius: 18)
-                                .frame(maxWidth: .infinity)
+                            GeometryReader { geometry in
+                                CoverImage(url: playlist.coverURL, size: geometry.size.width, cornerRadius: 18)
+                            }
+                            .aspectRatio(1, contentMode: .fit)
                             Text(playlist.name)
                                 .font(GlassFont.appFont(13, .medium))
                                 .foregroundStyle(Color.glassLabel)
@@ -616,6 +672,11 @@ struct SearchView: View {
                                     .foregroundStyle(Color.glassComment)
                                     .lineLimit(1)
                             }
+                        }
+                        .padding(9)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background {
+                            GlassSurface(shape: RoundedRectangle(cornerRadius: 20, style: .continuous))
                         }
                     }
                     .buttonStyle(GlassPressButtonStyle(scale: 0.96))
@@ -671,7 +732,7 @@ struct SearchView: View {
                     .truncationMode(.tail)
                 Spacer(minLength: 0)
             }
-            .padding(.vertical, 7)
+            .frame(minHeight: 44)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -742,7 +803,7 @@ struct SearchView: View {
                                 .padding(.horizontal, 6)
                                 .padding(.vertical, 2)
                                 .background {
-                                    GlassSurface(shape: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                                    GlassSurface(shape: RoundedRectangle(cornerRadius: 20, style: .continuous))
                                 }
                             }
                         }
@@ -818,7 +879,7 @@ struct SearchView: View {
                     .padding(.horizontal, 6)
                     .padding(.vertical, 2)
                     .background {
-                        GlassSurface(shape: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        GlassSurface(shape: RoundedRectangle(cornerRadius: 20, style: .continuous))
                     }
                 }
             } else if let error = result.error {
@@ -864,7 +925,7 @@ struct SearchView: View {
                                 selectedArtist = artist
                             } label: {
                                 HStack(spacing: 12) {
-                                    CoverImage(url: artist.coverURL, size: 46, cornerRadius: 23)
+                                    CoverImage(url: artist.coverURL, size: 58, cornerRadius: 29)
                                     VStack(alignment: .leading, spacing: 3) {
                                         Text(artist.name)
                                             .font(GlassFont.appFont(15, .medium))
@@ -883,7 +944,7 @@ struct SearchView: View {
                                 .padding(.vertical, 8)
                                 .contentShape(Rectangle())
                                 .background {
-                                GlassSurface(shape: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                                GlassSurface(shape: RoundedRectangle(cornerRadius: 20, style: .continuous))
                                 }
                             }
                             .buttonStyle(GlassPressButtonStyle(scale: 0.97))
@@ -944,36 +1005,38 @@ struct SearchView: View {
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.vertical, 8)
-                        ForEach(albumResults) { album in
-                            Button {
-                                GlassHaptics.tap()
-                                searchController.dismissKeyboard()
-                                selectedAlbum = album
-                            } label: {
-                                HStack(spacing: 12) {
-                                    CoverImage(url: album.coverURL, size: 46, cornerRadius: 10)
-                                    VStack(alignment: .leading, spacing: 3) {
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: sizeCategory.isAccessibilityCategory ? 220 : 142), spacing: 12)], alignment: .leading, spacing: 16) {
+                            ForEach(albumResults) { album in
+                                Button {
+                                    GlassHaptics.tap()
+                                    searchController.dismissKeyboard()
+                                    selectedAlbum = album
+                                } label: {
+                                    VStack(alignment: .leading, spacing: 7) {
+                                        GeometryReader { geometry in
+                                            CoverImage(url: album.coverURL, size: geometry.size.width, cornerRadius: 15)
+                                        }
+                                        .aspectRatio(1, contentMode: .fit)
                                         Text(album.name)
-                                            .font(GlassFont.appFont(15, .medium))
+                                            .font(GlassFont.appFont(14, .semibold))
                                             .foregroundStyle(Color.glassLabel)
-                                            .lineLimit(1)
+                                            .lineLimit(2)
+                                            .multilineTextAlignment(.leading)
+                                            .frame(maxWidth: .infinity, alignment: .leading)
                                         Text(album.artistName.isEmpty ? "未知歌手" : album.artistName)
                                             .font(GlassFont.appFont(12))
                                             .foregroundStyle(Color.glassComment)
+                                            .lineLimit(1)
                                     }
-                                    Spacer(minLength: 8)
-                                    Image(systemName: "chevron.right")
-                                        .font(.system(size: 13, weight: .semibold))
-                                        .foregroundStyle(Color.glassComment)
+                                    .padding(9)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .background {
+                                        GlassSurface(shape: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                                    }
+                                    .contentShape(Rectangle())
                                 }
-                                .padding(.horizontal, 10)
-                                .padding(.vertical, 8)
-                                .contentShape(Rectangle())
-                                .background {
-                                GlassSurface(shape: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                                }
+                                .buttonStyle(GlassPressButtonStyle(scale: 0.97))
                             }
-                            .buttonStyle(GlassPressButtonStyle(scale: 0.97))
                         }
                     }
                     .padding(.horizontal, 20)
@@ -1027,36 +1090,29 @@ struct SearchView: View {
     }
 
     private func loadHotWords() async {
-        // 演示 / UI 测试模式不请求歌单接口，用内置演示歌单撑版式
         let selectedProvider = provider
-        let demo = DemoMode.isEnabled
-        var words: [String]?
-        var playlists: [Playlist]?
+        // Screenshot and UI tests exercise the same layout with bundled, original fixtures.
+        if DemoMode.isEnabled {
+            hotWords = ["晨光", "海雾", "夜航", "Glass Demo", "轻音乐", "深夜电台"]
+            hotPlaylists = DemoMode.hotPlaylists
+            hotLoadedProvider = selectedProvider
+            return
+        }
+        let words: [String]?
+        let playlists: [Playlist]?
         switch selectedProvider {
         case .qq:
             words = try? await QQMusicAPI.shared.hotKeys()
             guard !Task.isCancelled, provider == selectedProvider else { return }
-            if demo {
-                playlists = DemoMode.hotPlaylists
-            } else {
-                playlists = try? await QQMusicAPI.shared.hotPlaylists(limit: 8)
-            }
+            playlists = try? await QQMusicAPI.shared.hotPlaylists(limit: 8)
         case .kugou:
             words = await KugouMusicAPI.shared.hotWords()
             guard !Task.isCancelled, provider == selectedProvider else { return }
-            if demo {
-                playlists = DemoMode.hotPlaylists
-            } else {
-                playlists = try? await KugouMusicAPI.shared.recommendPlaylists(limit: 8)
-            }
+            playlists = try? await KugouMusicAPI.shared.recommendPlaylists(limit: 8)
         case .netease:
             words = try? await NetEaseAPI.shared.hotSearch()
             guard !Task.isCancelled, provider == selectedProvider else { return }
-            if demo {
-                playlists = DemoMode.hotPlaylists
-            } else {
-                playlists = try? await NetEaseAPI.shared.topPlaylists(limit: 8)
-            }
+            playlists = try? await NetEaseAPI.shared.topPlaylists(limit: 8)
         }
         guard !Task.isCancelled, provider == selectedProvider else { return }
         hotWords = words ?? []
@@ -1080,6 +1136,29 @@ struct SearchView: View {
         guard !Task.isCancelled, !trimmed.isEmpty,
               trimmed == keyword.trimmingCharacters(in: .whitespacesAndNewlines) else { return }
         cancelSearch()
+        if DemoMode.isEnabled {
+            errorMessage = nil
+            switch resultType {
+            case .song:
+                songResults = DemoMode.songs.filter {
+                    $0.name.localizedCaseInsensitiveContains(trimmed)
+                        || $0.artists.localizedCaseInsensitiveContains(trimmed)
+                        || $0.album.localizedCaseInsensitiveContains(trimmed)
+                }
+            case .artist:
+                let artist = Artist(id: "demo-artist", name: "Glass Demo", coverURL: DemoMode.songs.first?.coverURL, source: .netease)
+                artistResults = artist.name.localizedCaseInsensitiveContains(trimmed) ? [artist] : []
+            case .album:
+                let albums = DemoMode.songs.map {
+                    Album(id: "demo-album-\($0.id)", name: $0.name, artistName: $0.artists,
+                          coverURL: $0.coverURL, source: .netease)
+                }
+                albumResults = albums.filter {
+                    $0.name.localizedCaseInsensitiveContains(trimmed) || $0.artistName.localizedCaseInsensitiveContains(trimmed)
+                }
+            }
+            return
+        }
         let selectedProvider = provider
         let selectedType = resultType
         // 第三方插件与平台并行搜索（只对歌曲类型）

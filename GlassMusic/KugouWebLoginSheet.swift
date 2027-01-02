@@ -28,22 +28,10 @@ struct KugouWebLoginSheet: View {
                     .frame(width: 38, height: 4)
                     .padding(.top, 12)
 
-                HStack {
-                    Text("登录酷狗音乐")
-                        .font(GlassFont.appFont(20, .bold))
-                        .foregroundStyle(Color.glassLabel)
-                    Spacer()
-                    Button {
-                        GlassHaptics.tap()
-                        dismiss()
-                    } label: {
-                        Image(systemName: "xmark.circle.fill")
-                            .font(.system(size: 22))
-                            .foregroundStyle(Color.glassComment)
-                    }
-                    .buttonStyle(GlassPressButtonStyle(scale: 0.9))
+                LoginPlatformHeading(imageName: "BrandKugou", title: "登录酷狗音乐") {
+                    dismiss()
                 }
-                .padding(.horizontal, 24)
+                .padding(.horizontal, 20)
 
                 Picker("登录方式", selection: $mode) {
                     ForEach(LoginMode.allCases) { m in
@@ -51,14 +39,14 @@ struct KugouWebLoginSheet: View {
                     }
                 }
                 .pickerStyle(.segmented)
-                .padding(.horizontal, 24)
+                .padding(.horizontal, 20)
 
                 switch mode {
                 case .web:
                     KugouWebLoginPanel(lastSyncedToken: $lastSyncedToken) { dismiss() }
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 case .qr:
-                    KugouLoginSheet()
+                    KugouLoginSheet(showsHeader: false)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
             }
@@ -77,12 +65,8 @@ struct KugouWebLoginPanel: View {
     private let pollTimer = Timer.publish(every: 1.5, on: .main, in: .common).autoconnect()
 
     var body: some View {
-        VStack(spacing: 10) {
-            Text("在下方电脑版网页中登录酷狗音乐（扫码 / 手机号 / 微信均可），登录成功后自动同步")
-                .font(GlassFont.appFont(12))
-                .foregroundStyle(Color.glassComment)
-                .multilineTextAlignment(.center)
-                .padding(.horizontal, 20)
+        VStack(spacing: 14) {
+            LoginInstructionCard(text: "在下方电脑版网页中登录酷狗音乐（扫码 / 手机号 / 微信均可），登录成功后自动同步")
 
             ZStack {
                 KugouWebView(onLoaded: { pageLoaded = true })
@@ -119,8 +103,8 @@ struct KugouWebLoginPanel: View {
                 .font(GlassFont.appFont(14, .semibold))
                 .foregroundStyle(Color.white)
                 .frame(maxWidth: .infinity)
-                .padding(.vertical, 12)
-                .background(Color.glassAmber, in: Capsule())
+                .frame(minHeight: 48)
+                .background(Color.glassAmber, in: RoundedRectangle(cornerRadius: 20))
             }
             .buttonStyle(GlassPressButtonStyle(scale: 0.96))
             .disabled(syncing)

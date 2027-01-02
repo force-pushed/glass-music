@@ -20,10 +20,10 @@ struct MiniPlayerView: View {
     @AppStorage("glass.uiStyle") private var uiStyleRaw = GlassUIStyle.liquid.rawValue
     @AppStorage("glass.showSongVIPBadge") private var showSongVIPBadge = true
 
-    private var coverSize: CGFloat { presentation == .accessory ? 34 : 36 }
-    private var controlSize: CGFloat { presentation == .accessory ? 26 : 32 }
-    private var containerRadius: CGFloat { 18 }
-    private var verticalPadding: CGFloat { 4 }
+    private var coverSize: CGFloat { presentation == .accessory ? 36 : 42 }
+    private var controlSize: CGFloat { presentation == .accessory ? 30 : 40 }
+    private var containerRadius: CGFloat { 20 }
+    private var verticalPadding: CGFloat { presentation == .accessory ? 4 : 6 }
 
     private var currentLyricLine: LyricLine? {
         guard let activeLine, miniLyrics.indices.contains(activeLine) else { return nil }
@@ -32,19 +32,19 @@ struct MiniPlayerView: View {
 
     var body: some View {
         let _ = theme.accent
-        HStack(spacing: presentation == .accessory ? 6 : 12) {
+        HStack(spacing: presentation == .accessory ? 5 : 8) {
             ZStack {
                 Circle()
                     .fill(theme.accent.highlight.opacity(0.32))
                     .frame(width: 42, height: 42)
                     .blur(radius: 9)
-                CoverImage(url: player.currentSong?.coverURL, size: coverSize, cornerRadius: 7)
+                CoverImage(url: player.currentSong?.coverURL, size: coverSize, cornerRadius: 10)
             }
-            .frame(width: presentation == .accessory ? 38 : 42, height: presentation == .accessory ? 38 : 42)
+            .frame(width: presentation == .accessory ? 38 : 44, height: presentation == .accessory ? 38 : 44)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 5) {
                     Text(player.currentSong?.name ?? "")
-                        .font(GlassFont.appFont(12, .semibold))
+                        .font(GlassFont.appFont(14, .semibold))
                         .foregroundStyle(Color.glassLabel)
                         .lineLimit(1)
                         .minimumScaleFactor(0.82)
@@ -60,7 +60,7 @@ struct MiniPlayerView: View {
                     }
                 }
                 Text(currentLyricLine?.text ?? player.currentSong?.artists ?? "")
-                    .font(GlassFont.appFont(10))
+                    .font(GlassFont.appFont(11))
                     .foregroundStyle(Color.glassComment)
                     .lineLimit(1)
                     .truncationMode(.tail)
@@ -69,7 +69,7 @@ struct MiniPlayerView: View {
             }
             .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
             .layoutPriority(2)
-            Spacer(minLength: 8)
+            Spacer(minLength: 2)
             Button {
                 GlassHaptics.tap()
                 player.previous()
@@ -85,9 +85,10 @@ struct MiniPlayerView: View {
                 GlassHaptics.tap()
                 player.togglePlayPause()
             } label: {
-                PlayPauseMorphIcon(isPlaying: player.isPlaying, size: presentation == .accessory ? 14 : 16)
+                PlayPauseMorphIcon(isPlaying: player.isPlaying, size: presentation == .accessory ? 16 : 19)
                     .foregroundStyle(Color.glassLabel)
                     .frame(width: controlSize, height: controlSize)
+                    .background(Color.glassAmber.opacity(0.13), in: Circle())
                     .contentShape(Circle())
             }
             .buttonStyle(GlassPressButtonStyle())

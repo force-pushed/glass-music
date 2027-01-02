@@ -10,6 +10,7 @@ private enum DiscoverRoute: Hashable {
 }
 
 struct DiscoverView: View {
+    @Environment(\.sizeCategory) private var sizeCategory
     @ObservedObject private var avatarStore = ProfileAvatarStore.shared
     @EnvironmentObject private var theme: ThemeStore
     @EnvironmentObject private var auth: AuthStore
@@ -124,7 +125,7 @@ struct DiscoverView: View {
                     ScrollViewReader { proxy in
                     VStack(spacing: 0) {
                     WaveRefreshHeader(state: homeRefreshState)
-                    VStack(alignment: .leading, spacing: isNativeClean ? 34 : 26) {
+                    VStack(alignment: .leading, spacing: 22) {
                         header.tabComponentEntrance(0)
                         if !hidePlatformPicker {
                             providerPicker.tabComponentEntrance(1)
@@ -161,8 +162,8 @@ struct DiscoverView: View {
                             }
                         }
                     }
-                    .padding(.horizontal, isNativeClean ? 24 : 16)
-                    .padding(.top, isNativeClean ? 32 : 8)
+                    .padding(.horizontal, 20)
+                    .padding(.top, 10)
                     .padding(.bottom, 190)
                     .frame(maxWidth: 860)
                     .frame(maxWidth: .infinity)
@@ -300,10 +301,20 @@ struct DiscoverView: View {
     /// 顶部问候区：大标题 + 刷新按钮
     private var header: some View {
         HStack(alignment: .center, spacing: 12) {
-            // 左上角：平台切换图标
-            platformMenuButton
-            Spacer()
-            HStack(spacing: 10) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(glassLocalized("发现", "Discover"))
+                    .font(GlassFont.appFont(32, .bold))
+                    .foregroundStyle(Color.glassLabel)
+                    .accessibilityAddTraits(.isHeader)
+                Text(glassLocalized("探索音乐，发现新声", "Find your next favorite"))
+                    .font(GlassFont.appFont(12, .medium))
+                    .foregroundStyle(Color.glassComment)
+                    .lineLimit(2)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            // Keep the provider menu available even if the platform row is hidden.
+            HStack(spacing: 6) {
+                platformMenuButton
                 // 右上角头像：点击打开账号面板
                 Button {
                     GlassHaptics.tap()
@@ -329,22 +340,23 @@ struct DiscoverView: View {
                             avatarPlaceholder
                         }
                     }
-                    .frame(width: 38, height: 38)
+                    .frame(width: 44, height: 44)
                     .overlay {
                         Circle().strokeBorder(Color.white.opacity(0.14), lineWidth: 0.8)
                     }
                 }
                 .buttonStyle(GlassPressButtonStyle(scale: 0.92))
+                .accessibilityLabel(Text(glassLocalized("账号", "Accounts")))
                 .accessibilityIdentifier("home-avatar")
 
                 if !homeHeaderHideSort {
-                    GlassIconButton(systemName: "arrow.up.arrow.down", size: 38) {
+                    GlassIconButton(systemName: "arrow.up.arrow.down", size: 44) {
                         GlassHaptics.tap()
                         showSectionSort = true
                     }
                 }
                 if !homeHeaderHideRefresh {
-                    GlassIconButton(systemName: "arrow.clockwise", size: 38) {
+                    GlassIconButton(systemName: "arrow.clockwise", size: 44) {
                         GlassHaptics.tap()
                         Task { await load(force: true) }
                     }
@@ -390,21 +402,22 @@ struct DiscoverView: View {
                         .foregroundStyle(isNativeClean ? Color.primary : Color.glassLabel)
                 }
             }
-            .frame(width: 38, height: 38)
+            .frame(width: 44, height: 44)
             .clipShape(Circle())
             .overlay {
                 Circle().strokeBorder(Color.white.opacity(0.14), lineWidth: 0.8)
             }
         }
         .buttonStyle(GlassPressButtonStyle(scale: 0.92))
-        .overlay(alignment: .topLeading) {
+        .overlay(alignment: .topTrailing) {
             if showPlatformSwitcher {
                 platformSwitcherPanel
                     .offset(y: 52)
-                    .transition(.opacity.combined(with: .scale(scale: 0.92, anchor: .topLeading)))
+                    .transition(.opacity.combined(with: .scale(scale: 0.92, anchor: .topTrailing)))
                     .zIndex(60)
             }
         }
+        .accessibilityLabel(Text(glassLocalized("切换平台", "Switch platform")))
         .accessibilityIdentifier("home-platform-menu")
     }
 
@@ -487,30 +500,33 @@ struct DiscoverView: View {
                         Text(LocalizedStringKey(p.rawValue))
                             .font(GlassFont.appFont(13, .semibold))
                     }
-                    .foregroundStyle(source == p ? Color.white : Color.glassComment)
+                    .foregroundStyle(source == p ? Color.glassLabel : Color.glassComment)
                     .frame(maxWidth: .infinity)
-                    .padding(.vertical, 9)
+                    .frame(minHeight: 44)
+                    .padding(.horizontal, 3)
                     .background {
                         if source == p {
-                            Capsule().fill(p.tint)
+                            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                .fill(p.tint)
+                                .opacity(0.16)
+                                .overlay {
+                                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                        .strokeBorder(p.tint, lineWidth: 1)
+                                        .opacity(0.50)
+                                }
                         } else {
                             Capsule().fill(.clear)
                         }
                     }
                 }
                 .buttonStyle(.plain)
+                .accessibilityAddTraits(source == p ? [.isSelected] : [])
             }
         }
         .padding(4)
         .background {
-            if isNativeClean {
-                GlassSurface(shape: Capsule())
-            } else {
-                GlassPane(shape: Capsule())
-            }
+            GlassSurface(shape: RoundedRectangle(cornerRadius: 18, style: .continuous))
         }
-        .clipShape(Capsule())
-        .glassCardShadow(radius: isNativeClean ? 2 : 6, y: isNativeClean ? 1 : 2)
     }
 
     private var greeting: String {
@@ -599,11 +615,11 @@ struct DiscoverView: View {
                     LazyHStack(alignment: .top, spacing: 12) {
                         rankCardsContent
                     }
-                    .padding(.horizontal, 16)
+                    .padding(.horizontal, 20)
                     .padding(.vertical, 2)
                 }
-                // 内容区有 16pt 水平内边距，反向撑开让卡片滚到屏幕边缘
-                .padding(.horizontal, -16)
+                // 内容区有 20pt 水平内边距，反向撑开让卡片滚到屏幕边缘
+                .padding(.horizontal, -20)
             }
             .id("rankTopSection")
         }
@@ -638,26 +654,43 @@ struct DiscoverView: View {
         }
     }
 
-    /// 榜单卡：150pt 封面 + 底部渐变上的名称 / 更新频率 + 左上角名次胶囊（前三名强调色）
+    /// 榜单卡：封面与名称分层，避免依赖封面内嵌文字。
     private func rankCard(index: Int, name: String, subtitle: String, coverURL: URL?, action: @escaping () -> Void) -> some View {
         Button {
-            GlassHaptics.tap()
             action()
         } label: {
-            ZStack(alignment: .bottomLeading) {
-                CoverImage(url: coverURL, size: 150, cornerRadius: 18)
-                LinearGradient(
-                    colors: [.black.opacity(0.0), .black.opacity(0.22), .black.opacity(0.74)],
-                    startPoint: .top, endPoint: .bottom
-                )
-                .frame(width: 150, height: 150)
-                .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-
+            VStack(alignment: .leading, spacing: 8) {
+                CoverImage(url: coverURL, size: 148, cornerRadius: 16)
+                    .overlay(alignment: .topTrailing) {
+                        Image(systemName: "arrow.up.right")
+                            .font(.system(size: 11, weight: .bold))
+                            .foregroundStyle(.white)
+                            .frame(width: 28, height: 28)
+                            .background(.black.opacity(0.5), in: Circle())
+                            .padding(8)
+                    }
+                Text(name)
+                    .font(GlassFont.appFont(15, .bold))
+                    .foregroundStyle(Color.glassLabel)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.leading)
+                if !subtitle.isEmpty {
+                    Text(subtitle)
+                        .font(GlassFont.appFont(11, .medium))
+                        .foregroundStyle(Color.glassComment)
+                        .lineLimit(1)
+                }
             }
-            .frame(width: 150, height: 150)
-            .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .frame(width: 148, alignment: .leading)
+            .padding(9)
+            .background {
+                GlassSurface(shape: RoundedRectangle(cornerRadius: 20, style: .continuous))
+            }
+            .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
         }
         .buttonStyle(GlassPressButtonStyle(scale: 0.96))
+        .accessibilityLabel(Text(name))
+        .accessibilityHint(Text(subtitle))
     }
 
     private var nativeCleanTopListsSection: some View {
@@ -691,7 +724,7 @@ struct DiscoverView: View {
                 .padding(.vertical, 2)
             }
             // 保留首页左侧起始边距，右侧滚动时才延伸到屏幕边缘。
-            .padding(.trailing, isNativeClean ? -24 : 0)
+            .padding(.trailing, -20)
         }
         .id("rankTopSection")
     }
@@ -791,7 +824,7 @@ struct DiscoverView: View {
                 }
                 .padding(.vertical, 3)
             }
-            .padding(.trailing, isNativeClean ? -24 : 0)
+            .padding(.trailing, -20)
         }
     }
 
@@ -847,19 +880,21 @@ struct DiscoverView: View {
                             .offset(x: -46, y: 64)
                     }
                 HStack(spacing: 14) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(Self.dayNumberText())
-                            .font(GlassFont.appFont(isNativeClean ? 54 : 50, .bold, .rounded))
-                            .foregroundStyle(.white.opacity(0.96))
-                            .lineLimit(1)
-                        Text("每日推荐")
-                            .font(GlassFont.appFont(18, .bold))
+                    VStack(alignment: .leading, spacing: 7) {
+                        Label(Self.dayNumberText(), systemImage: "calendar")
+                            .font(GlassFont.appFont(14, .semibold, .rounded))
                             .foregroundStyle(.white)
+                            .padding(.horizontal, 9)
+                            .padding(.vertical, 6)
+                            .background(.black.opacity(0.17), in: Capsule())
+                        Text("每日推荐")
+                            .font(GlassFont.appFont(25, .bold))
+                            .foregroundStyle(.white)
+                            .lineLimit(2)
                         Text(dailyRecommendationSubtitle)
-                            .font(GlassFont.appFont(11.5, .semibold))
-                            .foregroundStyle(.white.opacity(0.82))
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.8)
+                            .font(GlassFont.appFont(12, .medium))
+                            .foregroundStyle(.white)
+                            .lineLimit(2)
                     }
                     Spacer(minLength: 8)
                     Group {
@@ -878,11 +913,20 @@ struct DiscoverView: View {
                         }
                     }
                     .padding(.trailing, 16)
+                    .overlay(alignment: .bottomTrailing) {
+                        Image(systemName: "arrow.up.right")
+                            .font(.system(size: 13, weight: .bold))
+                            .foregroundStyle(.white)
+                            .frame(width: 32, height: 32)
+                            .background(.black.opacity(0.40), in: Circle())
+                            .padding(.trailing, 9)
+                            .padding(.bottom, -5)
+                    }
                 }
                 .padding(.leading, 18)
                 .padding(.vertical, 14)
             }
-            .frame(height: 136)
+            .frame(minHeight: 148)
             .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
             .shadow(color: Color(red: 0.95, green: 0.36, blue: 0.28).opacity(0.28), radius: 16, x: 0, y: 8)
             .contentShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
@@ -908,43 +952,41 @@ struct DiscoverView: View {
         action: @escaping () -> Void
     ) -> some View {
         Button(action: action) {
-            ZStack(alignment: .bottomLeading) {
-                RoundedRectangle(cornerRadius: 18, style: .continuous)
-                    .fill(LinearGradient(colors: gradient, startPoint: .topLeading, endPoint: .bottomTrailing))
-                    .overlay(alignment: .topTrailing) {
-                        Circle()
-                            .fill(.white.opacity(0.14))
-                            .frame(width: 76, height: 76)
-                            .blur(radius: 2)
-                            .offset(x: 20, y: -22)
-                    }
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack(spacing: 6) {
-                        Image(systemName: icon)
-                            .font(.system(size: 15, weight: .bold))
-                        if let loadingKey, recommendationActionLoading == loadingKey {
-                            GlassLoader(size: .mini, color: .white)
-                        }
-                    }
-                    .foregroundStyle(.white.opacity(0.92))
-                    Spacer(minLength: 0)
-                    Text(title)
-                        .font(GlassFont.appFont(16, .bold))
+            VStack(alignment: .leading, spacing: 10) {
+                HStack {
+                    Image(systemName: icon)
+                        .font(.system(size: 20, weight: .semibold))
                         .foregroundStyle(.white)
-                        .lineLimit(1)
-                    Text(subtitle)
-                        .font(GlassFont.appFont(11, .semibold))
-                        .foregroundStyle(.white.opacity(0.78))
-                        .lineLimit(2)
-                        .minimumScaleFactor(0.8)
+                        .frame(width: 38, height: 38)
+                        .background(LinearGradient(colors: gradient, startPoint: .topLeading, endPoint: .bottomTrailing),
+                                    in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    Spacer(minLength: 4)
+                    if let loadingKey, recommendationActionLoading == loadingKey {
+                        GlassLoader(size: .mini, color: .glassAmber)
+                    } else {
+                        Image(systemName: "arrow.up.right")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(Color.glassComment)
+                    }
                 }
-                .padding(12)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(LocalizedStringKey(title))
+                        .font(GlassFont.appFont(16, .bold))
+                        .foregroundStyle(Color.glassLabel)
+                        .lineLimit(2)
+                    Text(LocalizedStringKey(subtitle))
+                        .font(GlassFont.appFont(11, .medium))
+                        .foregroundStyle(Color.glassComment)
+                        .lineLimit(2)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .frame(height: 116)
-            .frame(maxWidth: .infinity)
-            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-            .shadow(color: .black.opacity(0.12), radius: 12, x: 0, y: 6)
-            .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .padding(13)
+            .frame(maxWidth: .infinity, minHeight: 116, alignment: .leading)
+            .background {
+                GlassSurface(shape: RoundedRectangle(cornerRadius: 20, style: .continuous))
+            }
+            .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
         }
         .buttonStyle(GlassPressButtonStyle(scale: 0.96))
         .disabled(loadingKey != nil && recommendationActionLoading != nil)
@@ -952,6 +994,7 @@ struct DiscoverView: View {
 
     private var dailySongCards: some View {
         VStack(alignment: .leading, spacing: 14) {
+            SectionHeader(title: "每日推荐")
             // 横滑歌曲卡：每日推荐前 8 首
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(spacing: 12) {
@@ -1011,7 +1054,7 @@ struct DiscoverView: View {
                 .padding(.vertical, 2)
             }
             // 保留首页左侧起始边距，右侧滚动时才延伸到屏幕边缘。
-            .padding(.trailing, isNativeClean ? -24 : 0)
+            .padding(.trailing, -20)
         }
     }
 
@@ -1252,33 +1295,36 @@ struct DiscoverView: View {
                     .padding(.vertical, 2)
                 }
             } else {
-                LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: sizeCategory.isAccessibilityCategory ? 220 : 142), spacing: 12)], alignment: .leading, spacing: 18) {
                     ForEach(visiblePersonalizedPlaylists) { playlist in
                         Button {
+                            GlassHaptics.tap()
                             openRoute(DiscoverRoute.playlist(playlist))
                         } label: {
-                            VStack(alignment: .leading, spacing: 6) {
-                                CoverImage(url: playlist.coverURL, size: 144, cornerRadius: 18)
-                                    .frame(maxWidth: .infinity)
+                            VStack(alignment: .leading, spacing: 7) {
+                                GeometryReader { geometry in
+                                    CoverImage(url: playlist.coverURL, size: geometry.size.width, cornerRadius: 18)
+                                }
+                                .aspectRatio(1, contentMode: .fit)
                                 Text(playlist.name)
-                                    .font(GlassFont.appFont(12, .medium))
+                                    .font(GlassFont.appFont(14, .semibold))
                                     .foregroundStyle(Color.glassLabel)
                                     .lineLimit(2)
-                                    .multilineTextAlignment(.center)
-                                    // 固定两行高度：同一行里 1 行标题和 2 行标题的卡片才一样高；文字居中
-                                    .frame(maxWidth: .infinity)
-                                    .frame(height: 30, alignment: .center)
-                            }
-                            .padding(8)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .background {
-                                if isNativeClean {
-                                    RoundedRectangle(cornerRadius: 16, style: .continuous)
-                                        .fill(Color.primary.opacity(0.04))
-                                } else {
-                                    GlassPane(shape: RoundedRectangle(cornerRadius: 22, style: .continuous))
+                                    .multilineTextAlignment(.leading)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                if playlist.trackCount > 0 {
+                                    Text(glassSongCountText(playlist.trackCount))
+                                        .font(GlassFont.appFont(11, .medium))
+                                        .foregroundStyle(Color.glassComment)
+                                        .lineLimit(1)
                                 }
                             }
+                            .padding(9)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .background {
+                                GlassSurface(shape: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                            }
+                            .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
                         }
                         .buttonStyle(GlassPressButtonStyle(scale: 0.96))
                         .glassZoomSource(.playlist(playlist.source, playlist.id), in: detailTransition)
@@ -1344,6 +1390,30 @@ struct DiscoverView: View {
     @MainActor
     private func load(force: Bool = false) async {
         guard !homeRenderingPaused else { return }
+        // Keep layout screenshots offline and deterministic with the app's bundled originals.
+        if DemoMode.isEnabled {
+            dailySongs = DemoMode.songs
+            personalized = DemoMode.hotPlaylists
+            let titles = ["晨光榜", "海雾榜", "夜航榜"]
+            topLists = DemoMode.songs.enumerated().compactMap { index, song in
+                TopList(json: [
+                    "id": -200 - index,
+                    "name": titles[index],
+                    "coverImgUrl": song.coverURL?.absoluteString ?? "",
+                    "updateFrequency": "每日更新"
+                ])
+            }
+            qqTopLists = DemoMode.songs.enumerated().map { index, song in
+                QQTopInfo(id: -200 - index, name: titles[index], subTitle: "每日更新",
+                          topSongNames: [song.name], coverURL: song.coverURL)
+            }
+            kugouTopLists = DemoMode.songs.enumerated().map { index, song in
+                KugouTopInfo(id: -200 - index, name: titles[index], updateFrequency: "每日更新", coverURL: song.coverURL)
+            }
+            loading = false
+            errorMessage = nil
+            return
+        }
         let cache = DiscoverCache.shared
         let requestedSource = source
         // 网易云非「全部」分类的歌单不缓存（切换分类即重新拉取）

@@ -105,8 +105,8 @@ struct LogViewerSheet: View {
                 .foregroundStyle(Color.glassLabel)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(14)
-                .background { GlassSurface(shape: RoundedRectangle(cornerRadius: 14, style: .continuous)) }
-                .padding(.horizontal, 16)
+                .background { GlassSurface(shape: RoundedRectangle(cornerRadius: 20, style: .continuous)) }
+                .padding(.horizontal, 20)
                 .padding(.top, 10)
                 .padding(.bottom, 30)
         }
@@ -117,6 +117,17 @@ struct LogViewerSheet: View {
 
     private var logListView: some View {
         VStack(spacing: 0) {
+            HStack {
+                Label(isEnglish ? "Logs" : "日志", systemImage: "doc.text.magnifyingglass")
+                    .font(GlassFont.appFont(20, .bold))
+                    .foregroundStyle(Color.glassLabel)
+                Spacer()
+                Text("\(filtered.count) / \(logger.entries.count)")
+                    .font(GlassFont.appFont(13, .semibold, .monospaced))
+                    .foregroundStyle(Color.glassComment)
+            }
+            .padding(.horizontal, 20)
+            .padding(.top, 8)
             // 级别筛选胶囊（带条数）
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
@@ -125,7 +136,7 @@ struct LogViewerSheet: View {
                         levelChip(level)
                     }
                 }
-                .padding(.horizontal, 16)
+                .padding(.horizontal, 20)
                 .padding(.vertical, 10)
             }
 
@@ -138,7 +149,7 @@ struct LogViewerSheet: View {
                             logRow(entry)
                         }
                     }
-                    .padding(.horizontal, 16)
+                    .padding(.horizontal, 20)
                     .padding(.bottom, 30)
                 }
                 .glassScrollIndicatorsHidden()
@@ -165,7 +176,7 @@ struct LogViewerSheet: View {
             }
             .foregroundStyle(active ? Color.white : Color.glassLabel)
             .padding(.horizontal, 12)
-            .frame(height: 30)
+            .frame(minHeight: 44)
             .background(Capsule().fill(active ? tint : Color.glassLabel.opacity(0.08)))
             .overlay(Capsule().strokeBorder(Color.white.opacity(active ? 0.2 : 0.1), lineWidth: 0.6))
         }
@@ -175,7 +186,7 @@ struct LogViewerSheet: View {
     }
 
     private func logRow(_ entry: GlassLogEntry) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 9) {
             HStack(spacing: 8) {
                 Text(entry.level.rawValue)
                     .font(GlassFont.appFont(9, .bold, .monospaced))
@@ -189,14 +200,23 @@ struct LogViewerSheet: View {
                     .foregroundStyle(Color.glassComment)
             }
             Text(isEnglish ? GlassLogLocalizer.english(entry.message) : entry.message)
-                .font(GlassFont.appFont(12.5, .medium))
+                .font(GlassFont.appFont(13.5, .medium))
                 .foregroundStyle(Color.glassLabel)
                 .textSelection(.enabled)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(11)
-        .background { GlassSurface(shape: RoundedRectangle(cornerRadius: 14, style: .continuous)) }
+        .padding(14)
+        .padding(.leading, 4)
+        .background { GlassSurface(shape: RoundedRectangle(cornerRadius: 20, style: .continuous)) }
+        .overlay(alignment: .leading) {
+            Capsule()
+                .fill(entry.level.tint)
+                .frame(width: 3)
+                .padding(.vertical, 14)
+                .padding(.leading, 7)
+                .accessibilityHidden(true)
+        }
     }
 }
 

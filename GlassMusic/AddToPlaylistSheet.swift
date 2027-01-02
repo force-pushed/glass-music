@@ -15,6 +15,12 @@ struct AddToPlaylistSheet: View {
         let _ = theme.accent
         GlassNavigationStack {
             List {
+                Section {
+                    CollectionIntro(title: song.name, subtitle: song.artists, coverURL: song.coverURL)
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
+                        .listRowInsets(EdgeInsets(top: 8, leading: 20, bottom: 8, trailing: 20))
+                }
                 if auth.playlists.isEmpty {
                     Text("暂无歌单，请先创建一个")
                         .foregroundStyle(Color.glassComment)
@@ -25,7 +31,7 @@ struct AddToPlaylistSheet: View {
                                 Task { await add(to: playlist) }
                             } label: {
                                 HStack(spacing: 12) {
-                                    CoverImage(url: playlist.coverURL, size: 38, cornerRadius: 8)
+                                    CoverImage(url: playlist.coverURL, size: 50, cornerRadius: 12)
                                     VStack(alignment: .leading, spacing: 2) {
                                         Text(playlist.name)
                                             .font(GlassFont.appFont(15))
@@ -36,7 +42,10 @@ struct AddToPlaylistSheet: View {
                                             .foregroundStyle(Color.glassComment)
                                     }
                                     Spacer()
+                                    Image(systemName: "plus.circle")
+                                        .foregroundStyle(Color.glassAmber)
                                 }
+                                .frame(minHeight: 52)
                             }
                         }
                     }
@@ -70,6 +79,8 @@ struct AddToPlaylistSheet: View {
                     }
                 }
             }
+            .glassScrollContentBackgroundHidden()
+            .background { GlassBackdrop(frosted: true) }
             .navigationTitle("添加到歌单")
             .navigationBarTitleDisplayMode(.inline)
         }

@@ -18,12 +18,12 @@ struct ThirdPartySourceManagerSheet: View {
     var body: some View {
         NavigationView {
             ScrollView {
-                LazyVStack(spacing: 14) {
+                LazyVStack(spacing: 22) {
                     headerCard
                     importCard
                     sourceListCard
                 }
-                .padding(.horizontal, 16)
+                .padding(.horizontal, 20)
                 .padding(.vertical, 16)
                 .frame(maxWidth: 860)
                 .frame(maxWidth: .infinity)
@@ -71,18 +71,16 @@ struct ThirdPartySourceManagerSheet: View {
 
     private var headerCard: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(glassLocalized("导入与管理", "Import & Manage"))
+            HStack(alignment: .top, spacing: 12) {
+                Image(systemName: "waveform.path")
+                    .font(.system(size: 22, weight: .medium))
+                    .foregroundStyle(Color.glassAmber)
+                    .frame(width: 44, height: 44)
+                    .background(Color.glassAmber.opacity(0.10), in: RoundedRectangle(cornerRadius: 12))
+                    .accessibilityHidden(true)
+                Text(glassLocalized("导入与管理", "Import & Manage"))
                         .font(GlassFont.appFont(18, .bold))
                         .foregroundStyle(Color.glassLabel)
-                    Text(glassLocalized("支持本地文件、远程 URL 和粘贴文本；自动识别 MusicFree 插件、LX 脚本与 HTTP 订阅。", "Supports local files, remote URLs, and pasted text; auto-detects MusicFree plugins, LX scripts and HTTP subscriptions."))
-                        .font(GlassFont.appFont(12))
-                        .foregroundStyle(Color.glassComment)
-                    Text(glassLocalized("也支持 LX Music / BakaMusic 风格的 JS 音源脚本。", "Also supports LX Music / BakaMusic style JS source scripts."))
-                        .font(GlassFont.appFont(12))
-                        .foregroundStyle(Color.glassComment)
-                }
                 Spacer()
                 Button {
                     editingDraft = ThirdPartySourceDraft()
@@ -90,11 +88,18 @@ struct ThirdPartySourceManagerSheet: View {
                     Image(systemName: "plus")
                         .font(.system(size: 15, weight: .semibold))
                         .foregroundStyle(Color.white)
-                        .frame(width: 34, height: 34)
+                        .frame(width: 44, height: 44)
                         .background(Color.black, in: Circle())
                 }
                 .buttonStyle(GlassPressButtonStyle(scale: 0.95))
             }
+
+            Text(glassLocalized("支持本地文件、远程 URL 和粘贴文本；自动识别 MusicFree 插件、LX 脚本与 HTTP 订阅。", "Supports local files, remote URLs, and pasted text; auto-detects MusicFree plugins, LX scripts and HTTP subscriptions."))
+                .font(GlassFont.appFont(12))
+                .foregroundStyle(Color.glassComment)
+            Text(glassLocalized("也支持 LX Music / BakaMusic 风格的 JS 音源脚本。", "Also supports LX Music / BakaMusic style JS source scripts."))
+                .font(GlassFont.appFont(12))
+                .foregroundStyle(Color.glassComment)
 
             if let importStatus {
                 Text(importStatus)
@@ -105,25 +110,24 @@ struct ThirdPartySourceManagerSheet: View {
         }
         .padding(16)
         .background {
-            GlassPane(shape: RoundedRectangle(cornerRadius: 22, style: .continuous))
+            GlassPane(shape: RoundedRectangle(cornerRadius: 20, style: .continuous))
         }
         .glassCardShadow(radius: 8, y: 3)
     }
 
     private var importCard: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Text(glassLocalized("导入音源", "Import Sources"))
+            VStack(alignment: .leading, spacing: 10) {
+                Label(glassLocalized("导入音源", "Import Sources"), systemImage: "arrow.down.doc")
                     .font(GlassFont.appFont(15, .semibold))
                     .foregroundStyle(Color.glassLabel)
-                Spacer()
                 Picker("", selection: $importMode) {
                     ForEach(ThirdPartySourceImportMode.allCases) { mode in
                         Text(mode.title).tag(mode)
                     }
                 }
                 .pickerStyle(.segmented)
-                .frame(width: 220)
+                .frame(maxWidth: .infinity)
             }
 
             Group {
@@ -215,7 +219,7 @@ struct ThirdPartySourceManagerSheet: View {
         }
         .padding(16)
         .background {
-            GlassPane(shape: RoundedRectangle(cornerRadius: 22, style: .continuous))
+            GlassPane(shape: RoundedRectangle(cornerRadius: 20, style: .continuous))
         }
         .glassCardShadow(radius: 8, y: 3)
     }
@@ -229,8 +233,11 @@ struct ThirdPartySourceManagerSheet: View {
                     .foregroundStyle(Color.glassLabel)
                 Spacer()
                 Text("\(visibleSources.count)")
-                    .font(GlassFont.appFont(12))
-                    .foregroundStyle(Color.glassComment)
+                    .font(GlassFont.appFont(13, .semibold, .monospaced))
+                    .foregroundStyle(Color.glassAmber)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 5)
+                    .background(Color.glassAmber.opacity(0.1), in: Capsule())
             }
 
             if visibleSources.isEmpty {
@@ -266,7 +273,7 @@ struct ThirdPartySourceManagerSheet: View {
         }
         .padding(16)
         .background {
-            GlassPane(shape: RoundedRectangle(cornerRadius: 22, style: .continuous))
+            GlassPane(shape: RoundedRectangle(cornerRadius: 20, style: .continuous))
         }
         .glassCardShadow(radius: 8, y: 3)
     }
@@ -640,38 +647,54 @@ private struct SourceEditorSheet: View {
 
     private var editorCard: some View {
         VStack(alignment: .leading, spacing: 12) {
-            TextField(glassLocalized("音源名称", "Source Name"), text: $draft.name)
-                .font(GlassFont.appFont(14))
-                .padding(.horizontal, 12)
-                .padding(.vertical, 10)
-                .background { RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.primary.opacity(0.045)) }
+            Group {
+                Text(glassLocalized("音源名称", "Source Name"))
+                    .font(GlassFont.appFont(14, .semibold))
+                    .foregroundStyle(Color.glassLabel)
+                TextField(glassLocalized("音源名称", "Source Name"), text: $draft.name)
+                    .font(GlassFont.appFont(14))
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 10)
+                    .background { RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.primary.opacity(0.045)) }
 
-            TextField(glassLocalized("类型", "Type"), text: $draft.kind)
-                .font(GlassFont.appFont(14))
-                .padding(.horizontal, 12)
-                .padding(.vertical, 10)
-                .background { RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.primary.opacity(0.045)) }
+                Text(glassLocalized("类型", "Type"))
+                    .font(GlassFont.appFont(14, .semibold))
+                    .foregroundStyle(Color.glassLabel)
+                TextField(glassLocalized("类型", "Type"), text: $draft.kind)
+                    .font(GlassFont.appFont(14))
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 10)
+                    .background { RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.primary.opacity(0.045)) }
 
-            Picker(glassLocalized("适用平台", "Platform"), selection: $draft.platform) {
-                ForEach(ThirdPartySourcePlatform.allCases) { platform in
-                    Text(platform.title).tag(platform)
+                Divider().overlay(Color.glassComment.opacity(0.12))
+                Text(glassLocalized("适用平台", "Platform"))
+                    .font(GlassFont.appFont(14, .semibold))
+                    .foregroundStyle(Color.glassLabel)
+                Picker(glassLocalized("适用平台", "Platform"), selection: $draft.platform) {
+                    ForEach(ThirdPartySourcePlatform.allCases) { platform in
+                        Text(platform.title).tag(platform)
+                    }
                 }
-            }
-            .pickerStyle(.segmented)
+                .pickerStyle(.segmented)
 
-            Picker(glassLocalized("音质", "Quality"), selection: $draft.quality) {
-                Text("128k").tag("128k")
-                Text("192k").tag("192k")
-                Text("320k").tag("320k")
-                Text("FLAC").tag("flac")
-                Text("FLAC 24-bit").tag("flac24bit")
-                Text("Hi-Res").tag("hires")
-                Text("Master").tag("master")
+                Picker(glassLocalized("音质", "Quality"), selection: $draft.quality) {
+                    Text("128k").tag("128k")
+                    Text("192k").tag("192k")
+                    Text("320k").tag("320k")
+                    Text("FLAC").tag("flac")
+                    Text("FLAC 24-bit").tag("flac24bit")
+                    Text("Hi-Res").tag("hires")
+                    Text("Master").tag("master")
+                }
+                .pickerStyle(.menu)
+                .tint(Color.glassAmber)
             }
-            .pickerStyle(.menu)
-            .tint(Color.glassAmber)
 
+            Divider().overlay(Color.glassComment.opacity(0.12))
             if !draft.kind.lowercased().contains("script") {
+                Text(glassLocalized("URL 模板", "URL Template"))
+                    .font(GlassFont.appFont(14, .semibold))
+                    .foregroundStyle(Color.glassLabel)
                 TextField(glassLocalized("URL 模板", "URL Template"), text: $draft.template)
                     .font(GlassFont.appFont(14))
                     .textInputAutocapitalization(.never)
@@ -746,10 +769,10 @@ private struct SourceEditorSheet: View {
         .padding(16)
         .background {
             // 编辑页里有长脚本 TextEditor，实时 Liquid Glass 会随输入 / 滚动掉帧；改用轻量磨砂
-            RoundedRectangle(cornerRadius: 22, style: .continuous)
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
                 .fill(.ultraThinMaterial)
         }
-        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
     }
 }
 

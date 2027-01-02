@@ -31,15 +31,19 @@ struct LoginView: View {
         let _ = theme.accent
         ZStack {
             GlassBackdrop(frosted: true)
-            VStack(spacing: 22) {
+            VStack(spacing: 14) {
+                LoginPlatformHeading(imageName: "BrandNetease", title: glassLocalized("登录网易云音乐", "Sign in to NetEase Cloud Music")) {
+                    dismiss()
+                }
+                .padding(.horizontal, 20)
+                .padding(.top, 18)
                 Picker("登录方式", selection: $mode) {
                     ForEach(LoginMode.allCases) { m in
                         Text(m.rawValue).tag(m)
                     }
                 }
                 .pickerStyle(.segmented)
-                .padding(.horizontal, 28)
-                .padding(.top, 24)
+                .padding(.horizontal, 20)
 
                 switch mode {
                 case .web:
@@ -64,30 +68,11 @@ struct LoginView: View {
 
     /// 扫码登录界面
     private var qrBody: some View {
-        VStack(spacing: 22) {
-            Spacer()
-            Image(systemName: "beats.headphones")
-                .font(.system(size: 54, weight: .light))
-                .foregroundStyle(LinearGradient.glassAccent)
-            Text("Glass Music")
-                .font(GlassFont.appFont(34, .bold))
-                .foregroundStyle(Color.glassLabel)
-            Text("登录网易云音乐，同步你的歌单")
-                .font(GlassFont.appFont(14))
-                .foregroundStyle(Color.glassComment)
-
+        LoginQRCard(title: "登录网易云音乐，同步你的歌单") {
             qrArea
-                .frame(width: 250, height: 250)
-                .padding(18)
-                .background { GlassSurface(shape: RoundedRectangle(cornerRadius: 30, style: .continuous)) }
-                .clipShape(RoundedRectangle(cornerRadius: 30, style: .continuous))
-                .shadow(color: .black.opacity(0.2), radius: 20, y: 10)
-
+        } status: {
             statusView
-
-            Spacer()
         }
-        .padding(.horizontal, 28)
     }
 
     @ViewBuilder
@@ -108,9 +93,9 @@ struct LoginView: View {
                         startLogin()
                     }
                 }
-                .foregroundStyle(Color.glassLabel)
+                .foregroundStyle(Color.white)
                 .frame(width: 210, height: 210)
-                .background(.black.opacity(0.55))
+                .background(.black.opacity(0.78))
                 .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
             }
         }
@@ -146,7 +131,7 @@ struct LoginView: View {
                     .multilineTextAlignment(.center)
             }
         }
-        .frame(height: 44)
+        .frame(minHeight: 44)
     }
 
     private var isError: Bool {
@@ -222,5 +207,109 @@ struct LoginView: View {
                 status = .waiting
             }
         }
+    }
+}
+
+// Shared login presentation. Credentials, validation and polling remain owned
+// by each platform panel.
+struct LoginPlatformHeading: View {
+    let imageName: String
+    let title: String
+    let onClose: () -> Void
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(imageName)
+                .resizable()
+                .scaledToFit()
+                .frame(width: 36, height: 36)
+                .accessibilityHidden(true)
+            Text(LocalizedStringKey(title))
+                .font(GlassFont.appFont(21, .bold))
+                .foregroundStyle(Color.glassLabel)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+            Spacer(minLength: 4)
+            Button {
+                GlassHaptics.tap()
+                onClose()
+            } label: {
+                Image(systemName: "xmark")
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(Color.glassLabel)
+                    .frame(width: 44, height: 44)
+                    .background { GlassPane(shape: Circle()) }
+            }
+            .buttonStyle(GlassPressButtonStyle(scale: 0.9))
+            .accessibilityLabel(Text(glassLocalized("关闭", "Close")))
+        }
+    }
+}
+
+struct LoginQRCard<Code: View, Status: View>: View {
+    let title: String
+    let code: Code
+    let status: Status
+
+    init(title: String, @ViewBuilder code: () -> Code, @ViewBuilder status: () -> Status) {
+        self.title = title
+        self.code = code()
+        self.status = status()
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 18) {
+                HStack(alignment: .center, spacing: 12) {
+                    Image(systemName: "qrcode.viewfinder")
+                        .font(.system(size: 23, weight: .medium))
+                        .foregroundStyle(Color.glassAmber)
+                        .frame(width: 44, height: 44)
+                        .background(Color.glassAmber.opacity(0.10), in: RoundedRectangle(cornerRadius: 12))
+                        .accessibilityHidden(true)
+                    Text(LocalizedStringKey(title))
+                        .font(GlassFont.appFont(16, .semibold))
+                        .foregroundStyle(Color.glassLabel)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 0)
+                }
+                code
+                    .frame(width: 220, height: 220)
+                    .padding(10)
+                    .background(Color.white, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                Divider().overlay(Color.glassComment.opacity(0.12))
+                status
+                    .frame(maxWidth: .infinity)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(18)
+            .frame(maxWidth: 420)
+            .background { GlassPane(shape: RoundedRectangle(cornerRadius: 20, style: .continuous)) }
+            .padding(.horizontal, 20)
+            .padding(.vertical, 12)
+            .frame(maxWidth: .infinity)
+        }
+        .glassScrollIndicatorsHidden()
+    }
+}
+
+struct LoginInstructionCard: View {
+    let text: LocalizedStringKey
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 10) {
+            Image(systemName: "info.circle")
+                .font(.system(size: 16, weight: .medium))
+                .foregroundStyle(Color.glassAmber)
+                .accessibilityHidden(true)
+            Text(text)
+                .font(GlassFont.appFont(13))
+                .foregroundStyle(Color.glassComment)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(14)
+        .background { GlassSurface(shape: RoundedRectangle(cornerRadius: 20, style: .continuous)) }
+        .padding(.horizontal, 20)
     }
 }

@@ -17,29 +17,78 @@ struct CustomFontSheet: View {
             ZStack {
                 GlassBackdrop(frosted: true)
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 18) {
+                    VStack(alignment: .leading, spacing: 22) {
                         VStack(alignment: .leading, spacing: 10) {
-                            Text("当前字体")
+                            Label("当前字体", systemImage: "textformat.size")
                                 .font(GlassFont.appFont(13, .semibold))
                                 .foregroundStyle(Color.glassComment)
                             Text(activeDisplayName)
-                                .font(font(activeName, size: 22, weight: .bold))
+                                .font(font(activeName, size: 26, weight: .bold))
                                 .foregroundStyle(Color.glassLabel)
                                 .lineLimit(1)
                                 .minimumScaleFactor(0.6)
+                            Text(glassLocalized("Aa 音乐", "Aa Music"))
+                                .font(font(activeName, size: 38, weight: .bold))
+                                .foregroundStyle(Color.glassAmber)
+                                .accessibilityHidden(true)
                             Text(previewText)
-                                .font(font(activeName, size: 15))
+                                .font(font(activeName, size: 17))
                                 .foregroundStyle(Color.glassComment)
                                 .fixedSize(horizontal: false, vertical: true)
+                            Divider().overlay(Color.glassComment.opacity(0.12))
+                            VStack(alignment: .leading, spacing: 8) {
+                                HStack {
+                                    Text("字体大小")
+                                        .font(GlassFont.appFont(14, .semibold))
+                                        .foregroundStyle(Color.glassLabel)
+                                    Spacer()
+                                    Text("\(Int(fontScale * 100))%")
+                                        .font(GlassFont.appFont(12))
+                                        .foregroundStyle(Color.glassComment)
+                                        .monospacedDigit()
+                                }
+                                Slider(value: $fontScale, in: 0.85...1.3, step: 0.05)
+                                    .tint(Color.glassAmber)
+                            }
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(16)
-                        .background { GlassPane(shape: RoundedRectangle(cornerRadius: 22, style: .continuous)) }
+                        .background { GlassPane(shape: RoundedRectangle(cornerRadius: 20, style: .continuous)) }
                         .glassCardShadow(radius: 8, y: 3)
+
+                        HStack(spacing: 10) {
+                            Button {
+                                GlassHaptics.tap()
+                                showImporter = true
+                            } label: {
+                                Label("导入字体文件", systemImage: "plus.circle.fill")
+                                    .font(GlassFont.appFont(14, .semibold))
+                                    .foregroundStyle(Color.white)
+                                    .frame(maxWidth: .infinity)
+                                    .frame(minHeight: 44)
+                                    .background(Color.glassAmber, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                            }
+                            .buttonStyle(GlassPressButtonStyle(scale: 0.96))
+                            Button {
+                                GlassHaptics.tap()
+                                FontManager.clear()
+                                refresh()
+                                message = "已恢复系统字体"
+                                ToastCenter.shared.show("已恢复系统字体")
+                            } label: {
+                                Label("恢复默认", systemImage: "arrow.counterclockwise")
+                                    .font(GlassFont.appFont(14, .semibold))
+                                    .foregroundStyle(Color.glassLabel)
+                                    .frame(maxWidth: .infinity)
+                                    .frame(minHeight: 44)
+                                    .background { GlassPane(shape: RoundedRectangle(cornerRadius: 20, style: .continuous)) }
+                            }
+                            .buttonStyle(GlassPressButtonStyle(scale: 0.96))
+                        }
 
                         VStack(alignment: .leading, spacing: 10) {
                             Text("已安装字体")
-                                .font(GlassFont.appFont(13, .semibold))
+                                .font(GlassFont.appFont(18, .bold))
                                 .foregroundStyle(Color.glassComment)
                             fontRow(name: nil, title: "系统字体", subtitle: "默认字体")
                             ForEach(fonts) { record in
@@ -55,59 +104,12 @@ struct CustomFontSheet: View {
                                     }
                             }
                             if fonts.isEmpty {
-                                Text("还没有导入字体，点击下方按钮导入 ttf / otf / ttc 字体文件。")
+                                Text(glassLocalized("还没有导入字体，点击上方按钮导入 ttf / otf / ttc 字体文件。", "No imported fonts yet. Use the button above to import a ttf / otf / ttc font."))
                                     .font(GlassFont.appFont(12))
                                     .foregroundStyle(Color.glassComment)
                                     .padding(.vertical, 6)
                             }
                         }
-
-                        HStack(spacing: 10) {
-                            Button {
-                                GlassHaptics.tap()
-                                showImporter = true
-                            } label: {
-                                Label("导入字体文件", systemImage: "plus.circle.fill")
-                                    .font(GlassFont.appFont(14, .semibold))
-                                    .foregroundStyle(Color.glassLabel)
-                                    .frame(maxWidth: .infinity)
-                                    .padding(.vertical, 12)
-                                    .background { GlassPane(shape: RoundedRectangle(cornerRadius: 16, style: .continuous)) }
-                            }
-                            .buttonStyle(GlassPressButtonStyle(scale: 0.96))
-                            Button {
-                                GlassHaptics.tap()
-                                FontManager.clear()
-                                refresh()
-                                message = "已恢复系统字体"
-                                ToastCenter.shared.show("已恢复系统字体")
-                            } label: {
-                                Label("恢复默认", systemImage: "arrow.counterclockwise")
-                                    .font(GlassFont.appFont(14, .semibold))
-                                    .foregroundStyle(Color.glassLabel)
-                                    .frame(maxWidth: .infinity)
-                                    .padding(.vertical, 12)
-                                    .background { GlassPane(shape: RoundedRectangle(cornerRadius: 16, style: .continuous)) }
-                            }
-                            .buttonStyle(GlassPressButtonStyle(scale: 0.96))
-                        }
-
-                        VStack(alignment: .leading, spacing: 8) {
-                            HStack {
-                                Text("字体大小")
-                                    .font(GlassFont.appFont(14, .semibold))
-                                    .foregroundStyle(Color.glassLabel)
-                                Spacer()
-                                Text("\(Int(fontScale * 100))%")
-                                    .font(GlassFont.appFont(12))
-                                    .foregroundStyle(Color.glassComment)
-                                    .monospacedDigit()
-                            }
-                            Slider(value: $fontScale, in: 0.85...1.3, step: 0.05)
-                                .tint(Color.glassAmber)
-                        }
-                        .padding(16)
-                        .background { GlassPane(shape: RoundedRectangle(cornerRadius: 22, style: .continuous)) }
 
                         if let message {
                             Text(message)
@@ -115,7 +117,7 @@ struct CustomFontSheet: View {
                                 .foregroundStyle(Color.glassComment)
                         }
                     }
-                    .padding(.horizontal, 16)
+                    .padding(.horizontal, 20)
                     .padding(.top, 10)
                     .padding(.bottom, 40)
                     .frame(maxWidth: 720)
@@ -178,6 +180,12 @@ struct CustomFontSheet: View {
             GlassHaptics.success()
         } label: {
             HStack(spacing: 12) {
+                Text("Aa")
+                    .font(font(name, size: 19, weight: .bold))
+                    .foregroundStyle(activeName == name ? Color.glassAmber : Color.glassComment)
+                    .frame(width: 44, height: 44)
+                    .background(Color.glassAmber.opacity(0.08), in: RoundedRectangle(cornerRadius: 12))
+                    .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(title)
                         .font(font(name, size: 16, weight: .semibold))
@@ -197,7 +205,7 @@ struct CustomFontSheet: View {
             }
             .padding(14)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background { GlassPane(shape: RoundedRectangle(cornerRadius: 16, style: .continuous)) }
+            .background { GlassPane(shape: RoundedRectangle(cornerRadius: 20, style: .continuous)) }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

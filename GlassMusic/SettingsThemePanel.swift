@@ -25,8 +25,9 @@ struct ThemeModePanel: View {
     private var settingsAccent: Color { theme.customAccent ?? Color.glassLabel }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 18) {
             themeModeRowsTop
+            Divider().overlay(Color.glassComment.opacity(0.15))
             themeModeRowsMiddle
             themeModeRowsBottom
         }
@@ -54,20 +55,34 @@ struct ThemeModePanel: View {
 
     @ViewBuilder
     private var themeModeRowsTop_p1: some View {
-        Picker("主题模式", selection: $themeModeRaw) {
-            ForEach(GlassThemeMode.allCases) { mode in
-                Text(LocalizedStringKey(mode.title)).tag(mode.rawValue)
+        VStack(alignment: .leading, spacing: 8) {
+            Label("主题模式", systemImage: "circle.lefthalf.filled")
+                .font(GlassFont.appFont(15, .semibold))
+                .foregroundStyle(Color.glassLabel)
+            Picker("主题模式", selection: $themeModeRaw) {
+                ForEach(GlassThemeMode.allCases) { mode in
+                    Text(LocalizedStringKey(mode.title)).tag(mode.rawValue)
+                }
             }
+            .pickerStyle(.segmented)
         }
-        .pickerStyle(.segmented)
+        .padding(12)
+        .background(Color.glassLabel.opacity(0.045), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
 
-        Picker("语言", selection: $languageRaw) {
-            ForEach(AppLanguage.allCases) { language in
-                Text(language.title).tag(language.rawValue)
+        HStack {
+            Label("语言", systemImage: "globe")
+                .font(GlassFont.appFont(15))
+                .foregroundStyle(Color.glassLabel)
+            Spacer()
+            Picker("语言", selection: $languageRaw) {
+                ForEach(AppLanguage.allCases) { language in
+                    Text(language.title).tag(language.rawValue)
+                }
             }
+            .pickerStyle(.menu)
+            .tint(settingsAccent)
+            .labelsHidden()
         }
-        .pickerStyle(.menu)
-        .tint(settingsAccent)
 
     }
 
@@ -159,8 +174,6 @@ struct ThemeModePanel: View {
 
     @ViewBuilder
     private var themeModeRowsMiddle_p2: some View {
-        Divider().overlay(Color.glassComment.opacity(0.15))
-
         if #unavailable(iOS 26) {
             legacyTabBarSettings
 

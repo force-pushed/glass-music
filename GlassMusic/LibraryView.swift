@@ -51,6 +51,7 @@ private extension LibraryProvider {
 
 struct LibraryView: View {
     @EnvironmentObject private var theme: ThemeStore
+    @Environment(\.sizeCategory) private var sizeCategory
     @EnvironmentObject private var auth: AuthStore
     @EnvironmentObject private var player: PlayerManager
     @EnvironmentObject private var favorites: FavoritesStore
@@ -152,7 +153,7 @@ struct LibraryView: View {
             ScrollView {
                 VStack(spacing: 0) {
                 WaveRefreshHeader(state: libraryRefreshState)
-                LazyVStack(alignment: .leading, spacing: isNativeClean ? 30 : 24) {
+                LazyVStack(alignment: .leading, spacing: 22) {
                     Group {
                         if isNativeClean {
                             appleHeader
@@ -186,8 +187,8 @@ struct LibraryView: View {
                         .tabComponentEntrance(contentOrder + index)
                     }
                 }
-                .padding(.horizontal, isNativeClean ? 24 : 16)
-                .padding(.top, isNativeClean ? 20 : 8)
+                .padding(.horizontal, 20)
+                .padding(.top, 12)
                 .padding(.bottom, 190)
                 .frame(maxWidth: 860)
                 .frame(maxWidth: .infinity)
@@ -303,64 +304,38 @@ struct LibraryView: View {
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 14) {
-            HStack(alignment: .center) {
-                    VStack(alignment: .leading, spacing: 4) {
-                    libraryTitleButton
-                    Text(librarySubtitle)
-                        .font(GlassFont.appFont(13))
-                        .foregroundStyle(Color.glassComment)
-                }
-                Spacer()
-                HStack(spacing: 10) {
+            Text(librarySubtitle)
+                .font(GlassFont.appFont(12, .semibold))
+                .foregroundStyle(Color.glassComment)
+                .lineLimit(2)
+            HStack(alignment: .center, spacing: 8) {
+                libraryTitleButton
+                Spacer(minLength: 4)
                 if !hideSortButton {
                     GlassIconButton(systemName: "arrow.up.arrow.down", forceLiquid: isNativeClean) {
                         GlassHaptics.tap()
                         showSectionSort = true
                     }
+                    .accessibilityLabel(glassLocalized("板块顺序", "Section order"))
                     GlassIconButton(systemName: "list.number", forceLiquid: isNativeClean) {
                         GlassHaptics.tap()
                         showSyncedPlaylistSort = true
                     }
-                }
+                    .accessibilityLabel(glassLocalized("云端歌单排序", "Cloud playlist order"))
                 }
             }
         }
         .zIndex(10)
-        .padding(.top, 8)
-    }
-
-    private var appleHeader: some View {
-        VStack(alignment: .leading, spacing: 9) {
-            HStack(alignment: .center) {
-                libraryTitleButton
-                Spacer(minLength: 12)
-                if !hideSortButton {
-                    GlassIconButton(systemName: "arrow.up.arrow.down", forceLiquid: isNativeClean) {
-                        GlassHaptics.tap()
-                        showSectionSort = true
-                    }
-                    GlassIconButton(systemName: "list.number", forceLiquid: isNativeClean) {
-                        GlassHaptics.tap()
-                        showSyncedPlaylistSort = true
-                    }
-                }
-            }
-            Text(librarySubtitle)
-                .font(GlassFont.appFont(12, .medium))
-                .foregroundStyle(Color.glassComment)
-                .lineLimit(1)
-            Rectangle()
-                .fill(Color.glassLabel.opacity(0.10))
-                .frame(height: 1)
-        }
         .padding(.top, 4)
     }
+
+    private var appleHeader: some View { header }
 
     private var librarySubtitle: String {
         switch source {
         case .netease: return glassLocalized("网易云音乐歌单", "NetEase Cloud Music Playlists")
-        case .qq: return "QQ 音乐收藏与歌单"
-        case .kugou: return "酷狗云端歌单"
+        case .qq: return glassLocalized("QQ 音乐收藏与歌单", "QQ Music Favorites and Playlists")
+        case .kugou: return glassLocalized("酷狗云端歌单", "KuGou Cloud Playlists")
         }
     }
 
@@ -373,13 +348,14 @@ struct LibraryView: View {
         } label: {
             HStack(spacing: 8) {
                 Text("音乐库")
-                    .font(GlassFont.appFont(isNativeClean ? 34 : 30, .bold))
-                    .foregroundStyle(Color.glassAmber)
+                    .font(GlassFont.appFont(34, .bold))
+                    .foregroundStyle(Color.glassLabel)
                 Image(systemName: "chevron.down")
                     .font(.system(size: 11, weight: .bold))
                     .foregroundStyle(Color.glassComment.opacity(0.7))
                     .rotationEffect(.degrees(showLibrarySwitcher ? 180 : 0))
             }
+            .frame(minHeight: 44)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -462,80 +438,12 @@ struct LibraryView: View {
                 }
             }
             if !auth.isLoggedIn {
-                EmptyStateView(icon: "music.note.list", text: "登录网易云音乐后即可查看你的歌单")
+                CollectionEmptyCard(icon: "music.note.list", text: "登录网易云音乐后即可查看你的歌单")
             } else if auth.playlists.isEmpty {
                 createPlaylistCard
             } else {
-                VStack(spacing: 0) {
-                    ForEach(orderedNeteasePlaylists) { playlist in
-                        Button {
-                            openRoute(LibraryRoute.playlist(playlist))
-                        } label: {
-                            HStack(spacing: 12) {
-                                CoverImage(url: playlist.coverURL, size: 56, cornerRadius: 12)
-                                    .glassZoomSource(.playlist(playlist.source, playlist.id), in: detailTransition)
-                                VStack(alignment: .leading, spacing: 3) {
-                                    Text(playlist.name)
-                                        .font(GlassFont.appFont(15, .medium))
-                                        .foregroundStyle(Color.glassLabel)
-                                        .lineLimit(1)
-                                    Text(glassSongCountText(playlist.trackCount))
-                                        .font(GlassFont.appFont(12))
-                                        .foregroundStyle(Color.glassComment)
-                                }
-                                Spacer(minLength: 8)
-                                Image(systemName: "chevron.right")
-                                    .font(.system(size: 12, weight: .semibold))
-                                    .foregroundStyle(Color.glassComment.opacity(0.6))
-                            }
-                            .padding(.horizontal, 14)
-                            .padding(.vertical, 10)
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .contextMenu {
-                            Button {
-                                GlassHaptics.tap()
-                                requestDelete(playlist)
-                            } label: {
-                                Label("删除歌单", systemImage: "trash")
-                            }
-                        }
-                        Divider().overlay(Color.glassComment.opacity(0.12))
-                    }
-                    // 新建歌单行
-                    Button {
-                        GlassHaptics.tap()
-                        newPlaylistName = ""
-                        showCreatePlaylist = true
-                    } label: {
-                        HStack(spacing: 12) {
-                            ZStack {
-                                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                    .strokeBorder(style: StrokeStyle(lineWidth: 1.2, dash: [5, 3]))
-                                    .foregroundStyle(Color.glassComment.opacity(0.45))
-                                    .frame(width: 56, height: 56)
-                                Image(systemName: "plus")
-                                    .font(.system(size: 18, weight: .medium))
-                                    .foregroundStyle(Color.glassComment)
-                            }
-                            Text("新建歌单")
-                                .font(GlassFont.appFont(15, .medium))
-                                .foregroundStyle(Color.glassComment)
-                            Spacer()
-                        }
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 10)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                }
-                .padding(.vertical, 6)
-                .background {
-                                        GlassPane(shape: RoundedRectangle(cornerRadius: 24, style: .continuous))
-                }
-                .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-                .glassCardShadow(radius: 9, y: 3)
+                playlistGrid(orderedNeteasePlaylists, allowsDelete: true)
+                createPlaylistCard
             }
         }
     }
@@ -546,27 +454,76 @@ struct LibraryView: View {
             newPlaylistName = ""
             showCreatePlaylist = true
         } label: {
-            VStack(spacing: 8) {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 16, style: .continuous)
-                        .strokeBorder(style: StrokeStyle(lineWidth: 1.5, dash: [6, 4]))
-                        .foregroundStyle(Color.glassComment.opacity(0.45))
-                        .frame(width: 160, height: 160)
-                    Image(systemName: "plus")
-                        .font(.system(size: 26, weight: .medium))
-                        .foregroundStyle(Color.glassComment)
-                }
+            HStack(spacing: 14) {
+                Image(systemName: "plus")
+                    .font(.system(size: 18, weight: .semibold))
+                    .foregroundStyle(Color.glassAmber)
+                    .frame(width: 48, height: 48)
+                    .background(Color.glassAmber.opacity(0.13), in: RoundedRectangle(cornerRadius: 14))
                 Text("新建歌单")
-                    .font(GlassFont.appFont(12, .medium))
+                    .font(GlassFont.appFont(15, .semibold))
+                    .foregroundStyle(Color.glassLabel)
+                Spacer()
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(Color.glassComment)
             }
-            .padding(8)
-            .frame(maxWidth: .infinity)
-            .background {
-                                GlassPane(shape: RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .padding(12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background { GlassPane(shape: RoundedRectangle(cornerRadius: 20)) }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(GlassPressButtonStyle(scale: 0.98))
+    }
+
+    private func playlistGrid(_ playlists: [Playlist], allowsDelete: Bool) -> some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: sizeCategory.isAccessibilityCategory ? 240 : 150), spacing: 12)], alignment: .leading, spacing: 12) {
+            ForEach(playlists) { playlist in
+                Button {
+                    openRoute(LibraryRoute.playlist(playlist))
+                } label: {
+                    VStack(alignment: .leading, spacing: 10) {
+                        GeometryReader { proxy in
+                            ZStack {
+                                CoverImage(url: playlist.coverURL, size: max(proxy.size.width, 1), cornerRadius: 14)
+                                if playlist.coverURL == nil {
+                                    Image(systemName: "music.note.list")
+                                        .font(.system(size: 36, weight: .light))
+                                        .foregroundStyle(Color.glassAmber)
+                                }
+                            }
+                            .glassZoomSource(.playlist(playlist.source, playlist.id), in: detailTransition)
+                        }
+                        .aspectRatio(1, contentMode: .fit)
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(playlist.name)
+                                .font(GlassFont.appFont(15, .semibold))
+                                .foregroundStyle(Color.glassLabel)
+                                .lineLimit(2)
+                            Text(glassSongCountText(playlist.trackCount))
+                                .font(GlassFont.appFont(12))
+                                .foregroundStyle(Color.glassComment)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .padding(10)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background { GlassPane(shape: RoundedRectangle(cornerRadius: 20)) }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(GlassPressButtonStyle(scale: 0.97))
+                .contextMenu {
+                    if allowsDelete {
+                        Button(role: .destructive) {
+                            GlassHaptics.tap()
+                            requestDelete(playlist)
+                        } label: {
+                            Label("删除歌单", systemImage: "trash")
+                        }
+                    }
+                }
             }
         }
-        .buttonStyle(.plain)
     }
 
     private var historySection: some View {
@@ -575,7 +532,7 @@ struct LibraryView: View {
                 showHistory = true
             }
             if player.history.isEmpty {
-                EmptyStateView(icon: "clock.arrow.circlepath", text: "暂无播放记录")
+                CollectionEmptyCard(icon: "clock.arrow.circlepath", text: "暂无播放记录")
             } else {
                 VStack(spacing: 0) {
                     ForEach(player.history.prefix(5), id: \.identityKey) { song in
@@ -615,10 +572,12 @@ struct LibraryView: View {
                         }
                         Text(LocalizedStringKey(p.rawValue))
                             .font(GlassFont.appFont(13, .semibold))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.75)
                     }
                     .foregroundStyle(source == p ? Color.white : Color.glassComment)
                     .frame(maxWidth: .infinity)
-                    .padding(.vertical, 9)
+                    .frame(minHeight: 44)
                     .background {
                         if source == p {
                             Capsule().fill(p.tint)
@@ -628,6 +587,7 @@ struct LibraryView: View {
                     }
                 }
                 .buttonStyle(.plain)
+                .accessibilityAddTraits(source == p ? .isSelected : [])
             }
         }
         .padding(4)
@@ -672,56 +632,13 @@ struct LibraryView: View {
                 }
             }
             if !qqAuth.isLoggedIn {
-                EmptyStateView(icon: "music.note.list", text: "登录 QQ 音乐后即可查看你的歌单")
+                CollectionEmptyCard(icon: "music.note.list", text: "登录 QQ 音乐后即可查看你的歌单")
             } else if qqLoading {
                 LoadingStateView()
             } else if qqPlaylists.isEmpty {
-                EmptyStateView(icon: "music.note.list", text: "暂无 QQ 歌单")
+                CollectionEmptyCard(icon: "music.note.list", text: "暂无 QQ 歌单")
             } else {
-                VStack(spacing: 0) {
-                    ForEach(orderedQQPlaylists) { playlist in
-                        Button {
-                            openRoute(LibraryRoute.playlist(playlist))
-                        } label: {
-                            HStack(spacing: 12) {
-                                CoverImage(url: playlist.coverURL, size: 56, cornerRadius: 12)
-                                    .glassZoomSource(.playlist(playlist.source, playlist.id), in: detailTransition)
-                                VStack(alignment: .leading, spacing: 3) {
-                                    Text(playlist.name)
-                                        .font(GlassFont.appFont(15, .medium))
-                                        .foregroundStyle(Color.glassLabel)
-                                        .lineLimit(1)
-                                    Text(glassSongCountText(playlist.trackCount))
-                                        .font(GlassFont.appFont(12))
-                                        .foregroundStyle(Color.glassComment)
-                                }
-                                Spacer(minLength: 8)
-                                Image(systemName: "chevron.right")
-                                    .font(.system(size: 12, weight: .semibold))
-                                    .foregroundStyle(Color.glassComment.opacity(0.6))
-                            }
-                            .padding(.horizontal, 14)
-                            .padding(.vertical, 10)
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .contextMenu {
-                            Button {
-                                GlassHaptics.tap()
-                                requestDelete(playlist)
-                            } label: {
-                                Label("删除歌单", systemImage: "trash")
-                            }
-                        }
-                        Divider().overlay(Color.glassComment.opacity(0.12))
-                    }
-                }
-                .padding(.vertical, 6)
-                .background {
-                                        GlassPane(shape: RoundedRectangle(cornerRadius: 22, style: .continuous))
-                }
-                .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-                .glassCardShadow(radius: 8, y: 3)
+                playlistGrid(orderedQQPlaylists, allowsDelete: true)
             }
         }
     }
@@ -730,48 +647,13 @@ struct LibraryView: View {
         VStack(alignment: .leading, spacing: 12) {
             SectionHeader(title: "我的酷狗歌单", trailing: kugouAuth.isLoggedIn ? "\(kugouPlaylists.count) 个" : nil)
             if !kugouAuth.isLoggedIn {
-                EmptyStateView(icon: "music.note.list", text: "登录酷狗音乐后即可同步云端歌单")
+                CollectionEmptyCard(icon: "music.note.list", text: "登录酷狗音乐后即可同步云端歌单")
             } else if kugouLoading {
                 LoadingStateView()
             } else if kugouPlaylists.isEmpty {
-                EmptyStateView(icon: "music.note.list", text: "暂未同步到酷狗歌单，下拉刷新试试")
+                CollectionEmptyCard(icon: "music.note.list", text: "暂未同步到酷狗歌单，下拉刷新试试")
             } else {
-                VStack(spacing: 0) {
-                    ForEach(orderedKugouPlaylists) { playlist in
-                        Button {
-                            openRoute(LibraryRoute.playlist(playlist))
-                        } label: {
-                            HStack(spacing: 12) {
-                                CoverImage(url: playlist.coverURL, size: 56, cornerRadius: 12)
-                                    .glassZoomSource(.playlist(playlist.source, playlist.id), in: detailTransition)
-                                VStack(alignment: .leading, spacing: 3) {
-                                    Text(playlist.name)
-                                        .font(GlassFont.appFont(15, .medium))
-                                        .foregroundStyle(Color.glassLabel)
-                                        .lineLimit(1)
-                                    Text(glassSongCountText(playlist.trackCount))
-                                        .font(GlassFont.appFont(12))
-                                        .foregroundStyle(Color.glassComment)
-                                }
-                                Spacer(minLength: 8)
-                                Image(systemName: "chevron.right")
-                                    .font(.system(size: 12, weight: .semibold))
-                                    .foregroundStyle(Color.glassComment.opacity(0.6))
-                            }
-                            .padding(.horizontal, 14)
-                            .padding(.vertical, 10)
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        Divider().overlay(Color.glassComment.opacity(0.12))
-                    }
-                }
-                .padding(.vertical, 6)
-                .background {
-                    GlassPane(shape: RoundedRectangle(cornerRadius: 22, style: .continuous))
-                }
-                .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-                .glassCardShadow(radius: 8, y: 3)
+                playlistGrid(orderedKugouPlaylists, allowsDelete: false)
             }
         }
     }

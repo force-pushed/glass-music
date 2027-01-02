@@ -14,7 +14,7 @@ struct QueueView: View {
                     EmptyStateView(icon: "music.note.list", text: "播放队列为空")
                 } else {
                     List {
-                        Section(String(format: NSLocalizedString("接下来 (%d 首)", comment: ""), player.queue.count)) {
+                        Section(glassLocalized("接下来 (\(player.queue.count) 首)", "Up Next (\(player.queue.count) songs)")) {
                             ForEach(Array(player.queue.enumerated()), id: \.element.identityKey) { index, song in
                                 row(song, index: index)
                                     .listRowInsets(EdgeInsets(top: 3, leading: 20, bottom: 3, trailing: 20))

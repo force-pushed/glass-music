@@ -13,10 +13,21 @@ struct VersionLog: Identifiable {
 
 enum ChangelogStore {
     static var currentVersion: String {
-        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.1.16"
+        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.1.17"
     }
 
     static let logs: [VersionLog] = [
+        VersionLog(
+            id: "0.1.17",
+            version: "0.1.17",
+            title: "重新设计设置页",
+            features: [
+                "设置主页新增外观与界面、动画与转场、播放与音效、账号与平台、数据管理、关于与支持六个玻璃分类入口",
+                "独立动画与转场分类保留 0.5× 默认速率、已有自选速率及十种页面切换预览",
+                "统一设置页标题与行布局，支持分类内返回和中英文全局搜索；大字号下分类卡片切换为单列",
+            ],
+            fixes: []
+        ),
         VersionLog(
             id: "0.1.16",
             version: "0.1.16",
@@ -757,7 +768,7 @@ struct UpdateChecker {
     }
 
     static var currentVersion: String {
-        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.1.16"
+        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.1.17"
     }
 
     /// 解析构建号的整数前缀：`109.1` -> `109`，与 server/publish_update.py 保持一致。
@@ -1156,7 +1167,7 @@ struct RuntimeEnvironmentRows: View {
     }
 
     private var appVersion: String {
-        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.1.16"
+        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.1.17"
     }
 
     private var buildNumber: String {

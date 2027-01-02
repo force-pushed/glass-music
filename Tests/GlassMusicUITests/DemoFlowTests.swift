@@ -74,19 +74,29 @@ final class DemoFlowTests: XCTestCase {
         profile.tap()
         let settings = app.buttons["profile-settings-button"].firstMatch
 
-        func openRateSettings() -> XCUIElement {
+        func openRateSettings(fromCategory: Bool = false) -> XCUIElement {
             XCTAssertTrue(settings.waitForExistence(timeout: 8))
             settings.tap()
             let search = app.textFields["settings-search"].firstMatch
             XCTAssertTrue(search.waitForExistence(timeout: 8))
-            search.tap()
-            search.typeText("animation speed")
+            if fromCategory {
+                for category in ["appearance", "motion", "sound", "account", "data", "about"] {
+                    XCTAssertTrue(app.buttons["settings-category-" + category].firstMatch.waitForExistence(timeout: 8))
+                }
+                UITestSupport.snapshot(app, name: "demo-settings-categories", test: self)
+                let motion = app.buttons["settings-category-motion"].firstMatch
+                XCTAssertTrue(motion.isHittable)
+                motion.tap()
+            } else {
+                search.tap()
+                search.typeText("animation speed")
+            }
             let slider = app.sliders["motion-rate"].firstMatch
             XCTAssertTrue(slider.waitForExistence(timeout: 8))
             return slider
         }
 
-        let slider = openRateSettings()
+        let slider = openRateSettings(fromCategory: true)
         let displayedRate = app.staticTexts["motion-rate-value"].firstMatch
         XCTAssertTrue(displayedRate.waitForExistence(timeout: 5))
         XCTAssertEqual(displayedRate.label, "0.5×")
@@ -191,6 +201,12 @@ final class DemoFlowTests: XCTestCase {
         settings.tap()
         let search = app.textFields["settings-search"].firstMatch
         XCTAssertTrue(search.waitForExistence(timeout: 8))
+        let appearance = app.buttons["settings-category-appearance"].firstMatch
+        XCTAssertTrue(appearance.waitForExistence(timeout: 5))
+        appearance.tap()
+        app.buttons["settings-back"].firstMatch.tap()
+        XCTAssertTrue(appearance.waitForExistence(timeout: 5), "分类返回应停留在设置主页")
+        appearance.tap()
         search.tap()
         search.typeText("crossfade")
         let toggle = app.switches["smart-transition"].firstMatch
@@ -201,6 +217,8 @@ final class DemoFlowTests: XCTestCase {
         XCTAssertNotEqual(toggle.value as? String, original)
         toggle.tap()
         XCTAssertEqual(toggle.value as? String, original)
+        app.buttons["settings-back"].firstMatch.tap()
+        XCTAssertTrue(appearance.waitForExistence(timeout: 5))
         app.buttons["settings-back"].firstMatch.tap()
         XCTAssertTrue(settings.waitForExistence(timeout: 5))
     }

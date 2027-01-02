@@ -19,6 +19,128 @@ struct SmartTransitionToggle: View {
     }
 }
 
+
+enum SettingsCategory: String, CaseIterable, Identifiable {
+    case appearance, motion, sound, account, data, about
+
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .appearance: return "外观与界面"
+        case .motion: return "动画与转场"
+        case .sound: return "播放与音效"
+        case .account: return "账号与平台"
+        case .data: return "数据管理"
+        case .about: return "关于与支持"
+        }
+    }
+    var subtitle: String {
+        switch self {
+        case .appearance: return "主题、壁纸、字体与导航"
+        case .motion: return "动画速率与页面切换"
+        case .sound: return "音源、音质、播放与均衡器"
+        case .account: return "登录与平台显示"
+        case .data: return "备份与恢复"
+        case .about: return "版本、更新、诊断与帮助"
+        }
+    }
+    var icon: String {
+        switch self {
+        case .appearance: return "paintpalette.fill"
+        case .motion: return "square.on.square"
+        case .sound: return "waveform"
+        case .account: return "person.crop.circle.badge.checkmark"
+        case .data: return "externaldrive.fill"
+        case .about: return "info.circle.fill"
+        }
+    }
+}
+
+/// 分类仅是导航；原设置控件在分类页和全局搜索中使用同一实现。
+struct SettingsCategoryDashboard: View {
+    let version: String
+    let onSelect: (SettingsCategory) -> Void
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @AppStorage(GlassFont.scaleKey) private var textScale = 1.0
+
+    private var columns: [GridItem] {
+        if dynamicTypeSize.isAccessibilitySize || textScale > 1.2 {
+            return [GridItem(.flexible(), spacing: 10)]
+        }
+        return [GridItem(.adaptive(minimum: 148), spacing: 10)]
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .firstTextBaseline) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("个性化你的音乐体验")
+                        .font(GlassFont.appFont(17, .semibold))
+                        .foregroundStyle(Color.glassLabel)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text("选择分类，或搜索任意设置")
+                        .font(GlassFont.appFont(12))
+                        .foregroundStyle(Color.glassComment)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 6)
+                Text(verbatim: "v" + version)
+                    .font(GlassFont.appFont(11, .medium))
+                    .foregroundStyle(Color.glassComment)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 5)
+                    .background(Capsule().fill(Color.glassLabel.opacity(0.06)))
+            }
+            .padding(.horizontal, 4)
+
+            LazyVGrid(columns: columns, alignment: .leading, spacing: 10) {
+                ForEach(SettingsCategory.allCases) { category in
+                    Button {
+                        onSelect(category)
+                    } label: {
+                        VStack(alignment: .leading, spacing: 8) {
+                            HStack {
+                                GlassSettingsIcon(icon: category.icon, size: 30)
+                                    .frame(width: 36, height: 36)
+                                    .accessibilityHidden(true)
+                                Spacer(minLength: 6)
+                                Image(systemName: "chevron.forward")
+                                    .font(.system(size: 11, weight: .semibold))
+                                    .foregroundStyle(Color.glassComment)
+                                    .accessibilityHidden(true)
+                            }
+                            Text(LocalizedStringKey(category.title))
+                                .font(GlassFont.appFont(15, .semibold))
+                                .foregroundStyle(Color.glassLabel)
+                                .fixedSize(horizontal: false, vertical: true)
+                            Text(LocalizedStringKey(category.subtitle))
+                                .font(GlassFont.appFont(11.5))
+                                .foregroundStyle(Color.glassComment)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .padding(12)
+                        .frame(maxWidth: .infinity, minHeight: 108, alignment: .leading)
+                        .background {
+                            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                                .fill(Color.glassGlassFill.opacity(0.68))
+                                .overlay {
+                                    RoundedRectangle(cornerRadius: 20, style: .continuous)
+                                        .strokeBorder(Color.glassLabel.opacity(0.07), lineWidth: 0.75)
+                                }
+                        }
+                        .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                    }
+                    .buttonStyle(GlassPressButtonStyle(scale: 0.985))
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(Text(LocalizedStringKey(category.title)))
+                    .accessibilityHint(Text(LocalizedStringKey(category.subtitle)))
+                    .accessibilityIdentifier("settings-category-" + category.rawValue)
+                }
+            }
+        }
+    }
+}
+
 enum SettingsChevron {
     case right, down, up, none
 }
@@ -34,24 +156,24 @@ struct SettingsPinnedHeader: View {
     var body: some View {
         let _ = rowFontScale
         VStack(spacing: 10) {
-            ZStack {
-                Text(LocalizedStringKey(title))
-                    .font(GlassFont.appFont(19, .bold))
-                    .foregroundStyle(Color.glassLabel)
-                HStack {
-                    Button(action: onBack) {
-                        Image(systemName: "chevron.left")
-                            .font(.system(size: 15, weight: .bold))
-                            .foregroundStyle(Color.glassLabel)
-                            .frame(width: 38, height: 38)
-                            .background { GlassPane(shape: Circle()) }
-                    }
-                    .buttonStyle(GlassPressButtonStyle(scale: 0.92))
-                    .accessibilityIdentifier("settings-back")
-                    Spacer()
+            HStack(spacing: 12) {
+                Button(action: onBack) {
+                    Image(systemName: "chevron.backward")
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(Color.glassLabel)
+                        .frame(width: 44, height: 44)
+                        .background { GlassPane(shape: Circle()) }
                 }
+                .buttonStyle(GlassPressButtonStyle(scale: 0.92))
+                .accessibilityLabel("返回")
+                .accessibilityIdentifier("settings-back")
+                Text(LocalizedStringKey(title))
+                    .font(GlassFont.appFont(25, .bold))
+                    .foregroundStyle(Color.glassLabel)
+                    .accessibilityAddTraits(.isHeader)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
             }
-            .frame(height: 40)
             SettingsSearchField(text: $query)
         }
         .padding(.horizontal, 16)
@@ -102,7 +224,7 @@ struct SettingsSearchField: View {
             }
         }
         .padding(.horizontal, 14)
-        .frame(height: 42)
+        .frame(minHeight: 46)
         .background { GlassPane(shape: Capsule()) }
     }
 }
@@ -131,10 +253,10 @@ struct SettingsGroupCard<Content: View>: View {
                         .foregroundStyle(Color.glassComment)
                 }
                 Text(LocalizedStringKey(title))
-                    .font(GlassFont.appFont(12.5, .semibold))
+                    .font(GlassFont.appFont(13.5, .semibold))
                     .foregroundStyle(Color.glassComment)
             }
-            .padding(.leading, 14)
+            .padding(.leading, 8)
             VStack(spacing: 0) {
                 content
             }
@@ -142,14 +264,14 @@ struct SettingsGroupCard<Content: View>: View {
             .background {
                 // 设置页滚动时 5 张大卡片各跑一层 Liquid Glass（glassEffect）会掉帧；
                 // 这一页背景本身是静态渐变，换成半透明填充（观感接近，几乎零成本）
-                RoundedRectangle(cornerRadius: 24, style: .continuous)
+                RoundedRectangle(cornerRadius: 20, style: .continuous)
                     .fill(Color.glassGlassFill.opacity(0.58))
                     .overlay {
-                        RoundedRectangle(cornerRadius: 24, style: .continuous)
+                        RoundedRectangle(cornerRadius: 20, style: .continuous)
                             .strokeBorder(Color.white.opacity(0.16), lineWidth: 0.5)
                     }
             }
-            .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
             .glassCardShadow(radius: 9, y: 3)
         }
     }
@@ -178,7 +300,7 @@ struct SettingsActionRow: View {
     var body: some View {
         let _ = rowFontScale
         Button(action: action) {
-            HStack(spacing: 14) {
+            HStack(spacing: 12) {
                 GlassSettingsIcon(icon: icon)
                     .frame(width: 30)
                 VStack(alignment: .leading, spacing: 2) {
@@ -218,7 +340,8 @@ struct SettingsActionRow: View {
                 }
             }
             .padding(.horizontal, 16)
-            .padding(.vertical, 14)
+            .padding(.vertical, 11)
+            .frame(minHeight: 48)
             .contentShape(Rectangle())
         }
         .buttonStyle(GlassPressButtonStyle(scale: 0.985))

@@ -1097,3 +1097,18 @@
 "修复页面切换动画导致状态栏、悬浮底栏及迷你播放器背后的滚动内容被裁剪的问题" = "Fix scrolling content being clipped behind the status bar, floating tab bar and mini player during page transitions.";
 "动画速率默认调整为 0.5×，保留 0.3× 至 2× 滑块和已有自选速率" = "Default animation speed is now 0.5×; the 0.3×–2× slider and existing custom choices are retained.";
 "移除独立的动画速率预览、恢复按钮及说明，保留十种页面切换动画的选择和预览" = "Remove the separate speed preview, reset button and explanatory text; all ten page transition previews remain available.";
+
+"动画与转场" = "Motion & Transitions";
+"个性化你的音乐体验" = "Make your music yours";
+"选择分类，或搜索任意设置" = "Browse categories or search settings";
+"主题、壁纸、字体与导航" = "Theme, wallpaper, fonts & navigation";
+"动画速率与页面切换" = "Animation speed & page transitions";
+"音源、音质、播放与均衡器" = "Sources, quality, playback & EQ";
+"登录与平台显示" = "Sign in & platform visibility";
+"版本、更新、诊断与帮助" = "Version, updates, diagnostics & help";
+
+"账号与平台" = "Accounts & Platforms";
+"外观与界面" = "Appearance";
+"播放与音效" = "Playback & Sound";
+"数据管理" = "Data Management";
+"关于与支持" = "About & Support";

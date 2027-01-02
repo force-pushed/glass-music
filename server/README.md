@@ -2,14 +2,15 @@
 
 用你自己的服务器（阿里云 ECS 等）给 Glass Music 提供「检查更新 + 本地下载 IPA」。App 内置了默认服务器地址，部署好下面这套后，检查更新与下载都走你的服务器，不再依赖 GitHub。
 
-> 当前 App 内置的默认更新服务器候选按顺序为：`https://glassmusic.xin/glassmusic/update.json`（优先）、`http://8.163.69.242/glassmusic/update.json`（回退）；两个都不可用时再回退 GitHub Releases。域名 DNS / 证书未就绪前实际可用的是 HTTP IP 地址，因此当前默认更新的仍是 `http://8.163.69.242/glassmusic/update.json`。需要在服务器上完成下面的部署并放行 80 端口；2.1.9 起设置里不再提供地址修改。打 `v*` 标签后 IPA 工作流会自动把安装包上传到这里并刷新 `update.json`（需要仓库 Secret `GLASSMUSIC_SSH_KEY`，见根目录 README）。
-> 域名 HTTPS 部署（见 `server/nginx-glassmusic-domain.conf`）的更新地址 `https://glassmusic.xin/glassmusic/update.json` 在 DNS + 证书配置完成并上线后即可使用；当前 `update.json` 仍通过 HTTP IP 地址提供，旧的 HTTP IP 地址继续保留给老版本 App。
+> App 内置的优先更新地址为 `https://glassmusic.xin/glassmusic/update.json`，旧地址 `http://8.163.69.242/glassmusic/update.json` 保留给旧客户端与回退；二者不可用时再回退 GitHub Releases。更新服务与官网根路径分别管理：本次流程只维护更新目录，官网仍暂停。
 
 ## 文件
 
 | 文件 | 用途 |
 |---|---|
 | `publish_update.py` | 扫描目录里的 IPA（当前命名为 `GlassMusic-<build>-v<version>-unsigned.ipa`，也兼容旧的 `GlassMusic-*-unsigned.ipa`），自动读取版本/构建号，生成 `update.json` |
+| `deploy.py` / `deploy_payload.py` | CI 严格主机指纹、暂存校验、原子发布、双端公网完整验证；手动官网仅同步静态文件 |
+| `test_deploy.py` | 无网络部署单元测试 |
 | `nginx-glassmusic.conf` | nginx 站点配置示例（静态文件 + 禁止缓存 JSON） |
 | `notes.txt.example` | 更新说明示例，复制为 `notes.txt` 后修改 |
 
@@ -81,7 +82,22 @@
 
 ## 以后发新版
 
-日常发版走自动流程：在仓库打 `v*` 标签 → IPA 工作流构建、发布 Release，并通过 SSH（仓库 Secret `GLASSMUSIC_SSH_KEY`）自动把安装包上传到 `/var/www/glassmusic/glassmusic/`、重新生成 `update.json`。手动更新（脚本兜底）步骤：
+日常发版：打 `v*` 标签后 IPA 工作流构建、发布 GitHub Release，然后使用现有仓库 Secret `GLASSMUSIC_SSH_KEY` 顺序发布：
+
+- 主站香港 `glassmusic-deploy@47.243.53.7`，目录 `/var/www/glassmusic/glassmusic`，Manifest 的 `ipa_url` 使用 `https://glassmusic.xin/glassmusic`。
+- 广州旧客户端兼容镜像 `root@8.163.69.242`，相同更新目录，Manifest 的 `ipa_url` 仍使用 `http://8.163.69.242/glassmusic`（不会改旧机 nginx、证书或重启服务）。
+
+`server/deploy.py` 固定两台主机 ED25519 指纹，以 `StrictHostKeyChecking=yes` 验证，禁止自动信任新主机。上传使用目标目录内部的独立私有暂存目录，校验 IPA 与 Manifest 的 SHA-256，并通过 `server/deploy_payload.py` 在同一文件系统先原子重命名 IPA、最后原子替换 Manifest；错误校验、旧于当前的构建号或同名异内容 IPA 均拒绝更新。主站及旧镜像各自都从公网完整下载 IPA 验证 SHA-256 和 Manifest 原文，主站成功后才操作镜像。若镜像失败，保留已验证主站并将工作流标记失败，可重试；已存在的同名同内容包可安全重试。
+手动 IPA 工作流的 `deploy_to_server` 默认关闭（只出包、不更新任一服务器）；仅手动明确开启或推送发布标签才执行部署。
+
+官网 `Site` 工作流保持手动、默认不部署。明确开启时仅使用香港受限账号同步 `site/index.html`、`site/manifest.webmanifest`、`site/assets/`，不会接触嵌套的 `glassmusic/`、证书、DNS、防火墙、Nginx 或改变官网暂停状态。原有静态资源中不冲突的文件予以保留；首次根用户所有的旧 assets 目录可能无法由受限账号删除，旧目录在私有暂存目录内保留作为回滚备份，由管理员独立核查后清理。
+
+本地验证（不联网、不部署）：
+```bash
+python3 -m unittest discover -s server -p 'test_deploy*.py'
+```
+
+手动更新（脚本兜底）步骤：
 
 1. 把新的 `GlassMusic-<build>-v<version>-unsigned.ipa` 上传到 `/var/www/glassmusic/glassmusic/`（与 `update.json` 同目录）；
 2. 重新执行第 4 步的 `publish_update.py`（也可加 `--notes-file notes.txt` 写更新说明）；
@@ -93,7 +109,7 @@
 
 - 直接用 `http://<公网IP>` 访问通常不需要域名；
 - 如果使用域名并且服务器在中国大陆，80/443 端口对外提供网页服务需要 ICP 备案；未备案可先用 IP，或在安全组放行一个非 80 端口（例如 8080）并把地址写成 `http://<公网IP>:8080/glassmusic/update.json`；
-- 需要 HTTPS 时，备案域名可用 `sudo apt install -y certbot python3-certbot-nginx && sudo certbot --nginx -d 你的域名`，之后 App 里改用 `https://` 地址；本站域名部署（见 `server/nginx-glassmusic-domain.conf`）的更新地址 `https://glassmusic.xin/glassmusic/update.json` 在 DNS + 证书配置完成并上线后生效（当前默认仍走 HTTP IP 地址，旧 HTTP IP 地址继续保留给老版本 App）。
+- 需要 HTTPS 时，备案域名可用 `sudo apt install -y certbot python3-certbot-nginx && sudo certbot --nginx -d 你的域名`，之后 App 里改用 `https://` 地址；本站域名部署（见 `server/nginx-glassmusic-domain.conf`）的更新地址 `https://glassmusic.xin/glassmusic/update.json` 在 DNS + 证书配置完成并上线后生效（旧 HTTP IP 地址继续保留给老版本 App）。
 
 ## App 端 JSON 格式（脚本自动生成）
 
@@ -109,3 +125,9 @@
 ```
 
 App 同时兼容 GitHub Releases 格式（`tag_name` + `assets`）或 Releases 数组；这里用简化格式即可。
+## 香港主站切换与回滚
+
+- `nginx-glassmusic-hongkong.conf` 仅提供两个域名的应用更新、IPA、网关 health/relay 路径；HTTP 对这些路径跳 HTTPS，根路径及其他官网路径继续返回 404。保留当前 IP-only HTTP vhost，不启用官网或 8443。
+- 专用发布用户 `glassmusic-deploy` 密码锁定、无 sudo，唯一现有 CI ED25519 公钥使用 `restrict`；只有发布目录组权限。证书私钥、网关配置和迁移备份不可读。
+- 当前 Let's Encrypt 证书覆盖 `glassmusic.xin` 和 `www.glassmusic.xin`，2027-03-24 06:57 UTC 到期。续期由管理员独立维护并测试，不能通过静态站点发布工作流修改证书或启用官网。
+- DNS 两条 A（@、www）保持 TTL 600 秒，旧服务器持续服务、自动发布保留旧 HTTP 镜像。需要回退时，将两条 A 指回旧 IP 8.163.69.242，确保新旧 manifest/IPA 一致；不要删除旧机、归档或备份。必要时回退对应部署流程提交。

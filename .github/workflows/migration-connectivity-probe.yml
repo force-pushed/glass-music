@@ -1,0 +1,40 @@
+name: Migration connectivity probe
+on:
+  push:
+    branches: ["dot/server-cutover"]
+    paths: [".github/workflows/migration-connectivity-probe.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check deployment identity and public endpoints
+        env:
+          SSH_KEY: ${{ secrets.GLASSMUSIC_SSH_KEY }}
+        run: |
+          set -euo pipefail
+          umask 077
+          key="$(mktemp "$RUNNER_TEMP/migration-key.XXXXXX")"
+          trap 'rm -f "$key"' EXIT
+          printf '%s\n' "$SSH_KEY" > "$key"
+          test "$(ssh-keygen -y -f "$key" | ssh-keygen -lf - -E sha256 | awk '{print $2}')" = "SHA256:cCrYRWWAkkPlVYpA9Hu3EwCYSrG89DP4y3Zmfu6FGoE"
+          echo 'Existing GitHub deployment secret matches source server approved glassmusic-ci public key'
+          for host in 8.163.69.242 47.243.53.7; do
+            echo "=== $host ==="
+            curl -fsS --max-time 15 "http://$host/glassmusic/api/health" || true
+            echo
+            curl -fsS --max-time 15 -o /dev/null -w 'Manifest HTTP %{http_code}\n' "http://$host/glassmusic/update.json" || true
+            keys="$(ssh-keyscan -T 10 -t ed25519 "$host" 2>/dev/null || true)"
+            if [ -n "$keys" ]; then
+              fingerprint="$(printf '%s\n' "$keys" | ssh-keygen -lf - -E sha256 | awk '{print $2}' | sort -u)"
+              echo "SSH host fingerprint: $fingerprint"
+              if [ "$host" = 47.243.53.7 ]; then
+                test "$fingerprint" = "SHA256:fb0ZtFCa7mNcrqpr4xkgx7RxDQnNthAchPIhjy3vMQU"
+              fi
+            else
+              echo 'SSH handshake did not complete'
+            fi
+          done

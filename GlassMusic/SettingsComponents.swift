@@ -67,15 +67,15 @@ struct SettingsCategoryDashboard: View {
         if dynamicTypeSize.isAccessibilitySize || textScale > 1.2 {
             return [GridItem(.flexible(), spacing: 10)]
         }
-        return [GridItem(.adaptive(minimum: 148), spacing: 10)]
+        return [GridItem(.adaptive(minimum: 148), spacing: 12)]
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack(alignment: .firstTextBaseline) {
+        VStack(alignment: .leading, spacing: 16) {
+            HStack(alignment: .top, spacing: 12) {
                 VStack(alignment: .leading, spacing: 3) {
                     Text("个性化你的音乐体验")
-                        .font(GlassFont.appFont(17, .semibold))
+                        .font(GlassFont.appFont(21, .bold))
                         .foregroundStyle(Color.glassLabel)
                         .fixedSize(horizontal: false, vertical: true)
                     Text("选择分类，或搜索任意设置")
@@ -93,7 +93,7 @@ struct SettingsCategoryDashboard: View {
             }
             .padding(.horizontal, 4)
 
-            LazyVGrid(columns: columns, alignment: .leading, spacing: 10) {
+            LazyVGrid(columns: columns, alignment: .leading, spacing: 12) {
                 ForEach(SettingsCategory.allCases) { category in
                     Button {
                         onSelect(category)
@@ -118,8 +118,8 @@ struct SettingsCategoryDashboard: View {
                                 .foregroundStyle(Color.glassComment)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
-                        .padding(12)
-                        .frame(maxWidth: .infinity, minHeight: 108, alignment: .leading)
+                        .padding(14)
+                        .frame(maxWidth: .infinity, minHeight: 112, alignment: .leading)
                         .background {
                             RoundedRectangle(cornerRadius: 20, style: .continuous)
                                 .fill(Color.glassGlassFill.opacity(0.68))
@@ -176,7 +176,7 @@ struct SettingsPinnedHeader: View {
             }
             SettingsSearchField(text: $query)
         }
-        .padding(.horizontal, 16)
+        .padding(.horizontal, 20)
         .padding(.top, 2)
         .padding(.bottom, 10)
         .frame(maxWidth: 860)
@@ -245,16 +245,17 @@ struct SettingsGroupCard<Content: View>: View {
 
     var body: some View {
         let _ = rowFontScale
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 6) {
+        VStack(alignment: .leading, spacing: 11) {
+            HStack(spacing: 8) {
                 if !icon.isEmpty {
                     Image(systemName: icon)
                         .font(.system(size: 11, weight: .bold))
                         .foregroundStyle(Color.glassComment)
                 }
                 Text(LocalizedStringKey(title))
-                    .font(GlassFont.appFont(13.5, .semibold))
-                    .foregroundStyle(Color.glassComment)
+                    .font(GlassFont.appFont(16, .semibold))
+                    .foregroundStyle(Color.glassLabel)
+                    .accessibilityAddTraits(.isHeader)
             }
             .padding(.leading, 8)
             VStack(spacing: 0) {

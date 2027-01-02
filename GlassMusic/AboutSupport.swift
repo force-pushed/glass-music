@@ -653,23 +653,37 @@ struct ChangelogSheet: View {
             ZStack {
                 GlassBackdrop(frosted: true)
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 16) {
-                        Text("当前版本 v\(ChangelogStore.currentVersion)")
-                            .font(GlassFont.appFont(12, .medium))
-                            .foregroundStyle(Color.glassComment)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(.horizontal, 4)
+                    LazyVStack(alignment: .leading, spacing: 22) {
+                        HStack(spacing: 16) {
+                            Image(systemName: "sparkles")
+                                .font(.system(size: 26, weight: .medium))
+                                .foregroundStyle(Color.glassAmber)
+                                .frame(width: 56, height: 56)
+                                .background(Color.glassAmber.opacity(0.10), in: RoundedRectangle(cornerRadius: 16))
+                                .accessibilityHidden(true)
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text("Glass Music")
+                                    .font(GlassFont.appFont(24, .bold))
+                                    .foregroundStyle(Color.glassLabel)
+                                Text("当前版本 v\(ChangelogStore.currentVersion)")
+                                    .font(GlassFont.appFont(13, .medium))
+                                    .foregroundStyle(Color.glassComment)
+                            }
+                            Spacer(minLength: 0)
+                        }
+                        .padding(16)
+                        .background { GlassPane(shape: RoundedRectangle(cornerRadius: 20, style: .continuous)) }
                         ForEach(ChangelogStore.logs) { log in
                             VStack(alignment: .leading, spacing: 10) {
-                                HStack(spacing: 8) {
+                                VStack(alignment: .leading, spacing: 4) {
                                     Text("v\(log.version)")
                                         .font(GlassFont.appFont(18, .bold))
                                         .foregroundStyle(Color.glassAmber)
                                     Text(LocalizedStringKey(log.title))
                                         .font(GlassFont.appFont(14, .semibold))
                                         .foregroundStyle(Color.glassLabel)
-                                    Spacer(minLength: 0)
                                 }
+                                Divider().overlay(Color.glassComment.opacity(0.12))
                                 if !log.features.isEmpty {
                                     ForEach(log.features, id: \.self) { item in
                                         HStack(alignment: .top, spacing: 6) {
@@ -698,11 +712,13 @@ struct ChangelogSheet: View {
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(16)
-                            .background { GlassPane(shape: RoundedRectangle(cornerRadius: 22, style: .continuous)) }
+                            .background { GlassPane(shape: RoundedRectangle(cornerRadius: 20, style: .continuous)) }
                         }
                     }
-                    .padding(.horizontal, 16)
+                    .padding(.horizontal, 20)
                     .padding(.vertical, 12)
+                    .frame(maxWidth: 720)
+                    .frame(maxWidth: .infinity)
                 }
                 .glassScrollIndicatorsHidden()
             }
@@ -1234,18 +1250,7 @@ struct DonationSheet: View {
             ZStack {
                 GlassBackdrop(frosted: true)
                 ScrollView {
-                    VStack(spacing: 18) {
-                        Image("DonationQR")
-                            .resizable()
-                            .scaledToFit()
-                            .frame(maxWidth: 300)
-                            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-                            .overlay {
-                                RoundedRectangle(cornerRadius: 18, style: .continuous)
-                                    .strokeBorder(Color.glassComment.opacity(0.14), lineWidth: 0.8)
-                            }
-                            .padding(.horizontal, 24)
-
+                    VStack(spacing: 22) {
                         Text(isEnglish ? "Thank you for supporting Glass Music" : "感谢投喂 Glass Music")
                             .font(GlassFont.appFont(17, .bold))
                             .foregroundStyle(Color.glassLabel)
@@ -1255,7 +1260,18 @@ struct DonationSheet: View {
                             .foregroundStyle(Color.glassComment)
                             .multilineTextAlignment(.center)
                             .fixedSize(horizontal: false, vertical: true)
-                            .padding(.horizontal, 28)
+                            .padding(.horizontal, 20)
+
+                        Image("DonationQR")
+                            .resizable()
+                            .scaledToFit()
+                            .frame(maxWidth: 300)
+                            .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                            .overlay {
+                                RoundedRectangle(cornerRadius: 20, style: .continuous)
+                                    .strokeBorder(Color.glassComment.opacity(0.14), lineWidth: 0.8)
+                            }
+                            .padding(.horizontal, 20)
 
                         Button {
                             GlassHaptics.tap()
@@ -1271,7 +1287,7 @@ struct DonationSheet: View {
                                 .frame(maxWidth: .infinity)
                                 .padding(.vertical, 12)
                                 .background(Color.glassAmber.opacity(0.12), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                                .padding(.horizontal, 24)
+                                .padding(.horizontal, 20)
                         }
                         .buttonStyle(GlassPressButtonStyle(scale: 0.98))
 
@@ -1316,9 +1332,10 @@ struct DonationSheet: View {
                         }
                         .padding(16)
                         .frame(maxWidth: 420, alignment: .leading)
-                        .frame(maxWidth: .infinity)
                         .background { GlassPane(shape: RoundedRectangle(cornerRadius: 20, style: .continuous)) }
                         .glassCardShadow(radius: 8, y: 3)
+                        .padding(.horizontal, 20)
+                        .frame(maxWidth: .infinity)
                     }
                     .padding(.vertical, 18)
                     .frame(maxWidth: 560)

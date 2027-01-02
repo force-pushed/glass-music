@@ -48,6 +48,8 @@ struct LocalMusicSection: View {
                     Image(systemName: "plus")
                         .font(.system(size: 14, weight: .semibold))
                         .foregroundStyle(Color.glassAmber)
+                        .frame(width: 44, height: 44)
+                        .background { GlassSurface(shape: Circle()) }
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("新建本地歌单")
@@ -58,34 +60,50 @@ struct LocalMusicSection: View {
                     Image(systemName: "arrow.up.arrow.down")
                         .font(.system(size: 14, weight: .semibold))
                         .foregroundStyle(Color.glassAmber)
+                        .frame(width: 44, height: 44)
+                        .background { GlassSurface(shape: Circle()) }
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("排序本地歌单")
                 .help("排序本地歌单")
             }
-            VStack(alignment: .leading, spacing: 6) {
-                GlassButton(
-                    title: syncing ? "正在同步歌单…" : "一键同步歌单",
-                    systemName: "arrow.triangle.2.circlepath",
-                    prominent: true
-                ) {
-                    showSyncPicker = true
+            Button {
+                showSyncPicker = true
+            } label: {
+                HStack(alignment: .center, spacing: 12) {
+                    Image(systemName: "arrow.triangle.2.circlepath")
+                        .font(.system(size: 21, weight: .medium))
+                        .foregroundStyle(Color.glassAmber)
+                        .frame(width: 48, height: 48)
+                        .background(Color.glassAmber.opacity(0.14), in: RoundedRectangle(cornerRadius: 14))
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(syncing ? "正在同步歌单…" : "一键同步歌单")
+                            .font(GlassFont.appFont(15, .semibold))
+                            .foregroundStyle(Color.glassLabel)
+                        Text("选择两个或三个平台，合并同步到一个本地歌单")
+                            .font(GlassFont.appFont(12))
+                            .foregroundStyle(Color.glassComment)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    Spacer(minLength: 4)
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(Color.glassComment)
                 }
-                .disabled(syncing)
-                Text("选择两个或三个平台，合并同步到一个本地歌单")
-                    .font(GlassFont.appFont(11))
-                    .foregroundStyle(Color.glassComment)
+                .padding(14)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background { GlassPane(shape: RoundedRectangle(cornerRadius: 20)) }
+                .contentShape(Rectangle())
             }
+            .buttonStyle(GlassPressButtonStyle(scale: 0.98))
+            .disabled(syncing)
             if !syncMessage.isEmpty {
                 Text(syncMessage)
                     .font(GlassFont.appFont(12, .medium))
                     .foregroundStyle(Color.glassSage)
             }
             if store.playlists.isEmpty {
-                EmptyStateView(
-                    icon: "internaldrive",
-                    text: emptyLocalPlaylistText
-                )
+                CollectionEmptyCard(icon: "internaldrive", text: emptyLocalPlaylistText)
             } else {
                 VStack(spacing: 0) {
                     ForEach(Array(store.playlists.enumerated()), id: \.element.id) { idx, playlist in
@@ -94,13 +112,16 @@ struct LocalMusicSection: View {
                         } label: {
                             HStack(spacing: 12) {
                                 ZStack {
-                                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                        .fill(LinearGradient(colors: [Color.glassAmber.opacity(0.75), Color.glassAmber.opacity(0.35)], startPoint: .topLeading, endPoint: .bottomTrailing))
-                                        .frame(width: 56, height: 56)
-                                    Image(systemName: "music.note.list")
-                                        .font(.system(size: 20, weight: .semibold))
-                                        .foregroundStyle(.white)
+                                    CoverImage(url: playlist.songs.first?.coverURL, size: 58, cornerRadius: 13)
+                                    if playlist.songs.first?.coverURL == nil {
+                                        RoundedRectangle(cornerRadius: 13)
+                                            .fill(Color.glassAmber.opacity(0.14))
+                                        Image(systemName: "music.note.list")
+                                            .font(.system(size: 21, weight: .semibold))
+                                            .foregroundStyle(Color.glassAmber)
+                                    }
                                 }
+                                .frame(width: 58, height: 58)
                                 VStack(alignment: .leading, spacing: 3) {
                                     Text(playlist.name)
                                         .font(GlassFont.appFont(15, .medium))
@@ -417,6 +438,10 @@ struct LocalPlaylistDetailSheet: View {
                 if let playlist {
                     List {
                         Section {
+                            CollectionIntro(title: playlist.name, subtitle: glassLocalSongCountText(playlist.songs.count), coverURL: playlist.songs.first?.coverURL, compact: true)
+                                .listRowInsets(EdgeInsets(top: 8, leading: 20, bottom: 8, trailing: 20))
+                                .listRowBackground(Color.clear)
+                                .listRowSeparator(.hidden)
                             HStack(spacing: 12) {
                                 GlassButton(title: "播放全部", systemName: "play.fill", prominent: true) {
                                     let songs = visibleSongs.map(\.element)
@@ -646,18 +671,19 @@ struct LocalSearchAddSheet: View {
                         Image(systemName: "magnifyingglass")
                             .font(.system(size: 15, weight: .semibold))
                             .foregroundStyle(.white)
-                            .frame(width: 38, height: 38)
+                            .frame(width: 44, height: 44)
                             .background(Circle().fill(Color.glassAmber))
                     }
                 }
-                .padding(12)
+                .padding(.horizontal, 20)
+                .padding(.vertical, 12)
                 Picker("平台", selection: $provider) {
                     ForEach(searchProviders) { p in
                         Text(LocalizedStringKey(p.rawValue)).tag(p)
                     }
                 }
                 .pickerStyle(.segmented)
-                .padding(.horizontal, 12)
+                .padding(.horizontal, 20)
                 if searching {
                     Spacer()
                     GlassLoader(size: .compact)
@@ -747,6 +773,13 @@ struct AddToLocalPlaylistSheet: View {
         let _ = theme.accent
         GlassNavigationStack {
             List {
+                Section {
+                    CollectionIntro(title: song.name, subtitle: song.artists, coverURL: song.coverURL, compact: true)
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
+                        .listRowInsets(EdgeInsets(top: 8, leading: 20, bottom: 8, trailing: 20))
+                }
+
                 if store.playlists.isEmpty {
                     Text("还没有本地歌单，先创建一个吧")
                         .foregroundStyle(Color.glassComment)

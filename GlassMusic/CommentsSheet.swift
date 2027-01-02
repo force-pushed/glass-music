@@ -13,11 +13,12 @@ func glassRelativeTime(_ date: Date) -> String {
     return formatter.string(from: date)
 }
 
-private func glassCommentCountText(songName: String, platform: String? = nil, count: Int) -> String {
+private func glassCommentCountText(platform: String? = nil, count: Int) -> String {
+    let amount = glassLocalized("共 \(count) 条评论", "\(count) comments")
     if let platform {
-        return String(format: NSLocalizedString("《%@》 · %@ %d 条评论", comment: ""), songName, NSLocalizedString(platform, comment: ""), count)
+        return NSLocalizedString(platform, comment: "") + " · " + amount
     }
-    return String(format: NSLocalizedString("《%@》 · 共 %d 条评论", comment: ""), songName, count)
+    return amount
 }
 
 // MARK: - 评论区
@@ -75,9 +76,7 @@ struct CommentsSheet: View {
     private func neteaseCommentList(_ page: NetEaseAPI.SongCommentPage) -> some View {
         List {
             Section {
-                Text(glassCommentCountText(songName: song.name, count: page.total))
-                    .font(GlassFont.appFont(12))
-                    .foregroundStyle(Color.glassComment)
+                CollectionIntro(title: song.name, subtitle: glassCommentCountText(count: page.total), coverURL: song.coverURL, icon: "bubble.left.and.bubble.right")
             }
             .listRowBackground(Color.clear)
             if !page.hot.isEmpty {
@@ -85,6 +84,7 @@ struct CommentsSheet: View {
                     ForEach(page.hot) { comment in
                         CommentRow(comment: comment)
                             .listRowBackground(Color.clear)
+                            .listRowSeparator(.hidden)
                     }
                 }
             }
@@ -93,6 +93,7 @@ struct CommentsSheet: View {
                     ForEach(page.comments) { comment in
                         CommentRow(comment: comment)
                             .listRowBackground(Color.clear)
+                            .listRowSeparator(.hidden)
                     }
                 }
             }
@@ -175,15 +176,14 @@ struct CommentsSheet: View {
             } else {
                 List {
                     Section {
-                        Text(glassCommentCountText(songName: song.name, platform: "QQ 音乐", count: qqTotal > 0 ? qqTotal : qqComments.count))
-                            .font(GlassFont.appFont(12))
-                            .foregroundStyle(Color.glassComment)
+                        CollectionIntro(title: song.name, subtitle: glassCommentCountText(platform: "QQ 音乐", count: qqTotal > 0 ? qqTotal : qqComments.count), coverURL: song.coverURL, icon: "bubble.left.and.bubble.right")
                     }
                     .listRowBackground(Color.clear)
                     Section("评论") {
                         ForEach(qqComments) { comment in
                             CommentRow(comment: comment)
                                 .listRowBackground(Color.clear)
+                                .listRowSeparator(.hidden)
                         }
                     }
                     if qqTotal <= 0 || qqComments.count < qqTotal {
@@ -218,15 +218,14 @@ struct CommentsSheet: View {
             } else {
                 List {
                     Section {
-                        Text(glassCommentCountText(songName: song.name, platform: "酷狗音乐", count: kugouTotal > 0 ? kugouTotal : kugouComments.count))
-                            .font(GlassFont.appFont(12))
-                            .foregroundStyle(Color.glassComment)
+                        CollectionIntro(title: song.name, subtitle: glassCommentCountText(platform: "酷狗音乐", count: kugouTotal > 0 ? kugouTotal : kugouComments.count), coverURL: song.coverURL, icon: "bubble.left.and.bubble.right")
                     }
                     .listRowBackground(Color.clear)
                     Section("评论") {
                         ForEach(kugouComments) { comment in
                             CommentRow(comment: comment)
                                 .listRowBackground(Color.clear)
+                                .listRowSeparator(.hidden)
                         }
                     }
                     if kugouTotal <= 0 || kugouComments.count < kugouTotal {
@@ -277,10 +276,10 @@ struct CommentRow: View {
             .clipShape(Circle())
             .background(Color.glassGlassFill, in: Circle())
 
-            VStack(alignment: .leading, spacing: 5) {
+            VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 8) {
                     Text(comment.nickname)
-                        .font(GlassFont.appFont(13, .medium))
+                        .font(GlassFont.appFont(14, .semibold))
                         .foregroundStyle(Color.glassComment)
                         .lineLimit(1)
                     if comment.isHot {
@@ -310,7 +309,9 @@ struct CommentRow: View {
                 .padding(.top, 2)
             }
         }
-        .padding(.vertical, 4)
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background { GlassPane(shape: RoundedRectangle(cornerRadius: 20)) }
     }
 }
 

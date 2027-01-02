@@ -5,6 +5,8 @@ import UniformTypeIdentifiers
 
 struct ProfileView: View {
     @ObservedObject private var avatarStore = ProfileAvatarStore.shared
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @AppStorage(GlassFont.scaleKey) private var profileTextScale = 1.0
     @EnvironmentObject private var theme: ThemeStore
     @EnvironmentObject private var auth: AuthStore
     @EnvironmentObject private var player: PlayerManager
@@ -95,11 +97,12 @@ struct ProfileView: View {
 
     /// 顶部：我的 + 主题切换 + 设置
     private var header: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .center, spacing: 12) {
                 Text("我的")
                     .font(GlassFont.appFont(34, .bold))
-                    .foregroundStyle(Color.glassAmber)
+                    .foregroundStyle(Color.glassLabel)
+                    .accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 12)
                 HStack(spacing: 10) {
                     Button {
@@ -107,7 +110,7 @@ struct ProfileView: View {
                         cycleThemeMode()
                     } label: {
                         ThemeModeIcon()
-                            .frame(width: 40, height: 40)
+                            .frame(width: 44, height: 44)
                             .background { GlassPane(shape: Circle()) }
                     }
                     .buttonStyle(GlassPressButtonStyle(scale: 0.92))
@@ -119,16 +122,17 @@ struct ProfileView: View {
                     } label: {
                         GlassIcon(slot: .settings, size: 38)
                             .clipShape(Circle())
-                            .shadow(color: .black.opacity(0.12), radius: 5, y: 2)
+                            .frame(width: 44, height: 44)
+                            .background { GlassSurface(shape: Circle()) }
                     }
                     .buttonStyle(GlassPressButtonStyle(scale: 0.92))
                     .glassZoomSource(.settings, in: profileTransition)
                     .accessibilityIdentifier("profile-settings-button")
                 }
             }
-            Rectangle()
-                .fill(Color.glassLabel.opacity(0.10))
-                .frame(height: 1)
+            Text(isEnglish ? "Your music, your way." : "你的音乐空间")
+                .font(GlassFont.appFont(13))
+                .foregroundStyle(Color.glassComment)
         }
         .padding(.top, 8)
     }
@@ -155,14 +159,14 @@ struct ProfileView: View {
         ZStack {
             GlassBackdrop(customColor: theme.backgroundSyncAll ? theme.customBackground : nil)
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: 16) {
+                LazyVStack(alignment: .leading, spacing: 22) {
                     header.tabComponentEntrance(0)
                     profileCard.tabComponentEntrance(1)
                     quickEntriesGrid
                     profileVersionFooter.tabComponentEntrance(6)
                     profileFooterNote.tabComponentEntrance(7)
                 }
-                .padding(.horizontal, 16)
+                .padding(.horizontal, 20)
                 .padding(.top, 8)
                 .padding(.bottom, 190)
                 .frame(maxWidth: 860)
@@ -243,7 +247,7 @@ struct ProfileView: View {
                 } label: {
                     ZStack(alignment: .bottomTrailing) {
                         avatarView
-                            .frame(width: 72, height: 72)
+                            .frame(width: 78, height: 78)
                             .clipShape(Circle())
                         Image(systemName: "camera.fill")
                             .font(.system(size: 10, weight: .semibold))
@@ -277,7 +281,7 @@ struct ProfileView: View {
                         VStack(alignment: .leading, spacing: 4) {
                             HStack(spacing: 6) {
                                 Text(profileNickname)
-                                    .font(GlassFont.appFont(21, .semibold))
+                                    .font(GlassFont.appFont(23, .bold))
                                     .foregroundStyle(auth.isLoggedIn ? Color.glassAmber : Color.glassLabel)
                                     .lineLimit(1)
                                     .minimumScaleFactor(0.7)
@@ -291,6 +295,12 @@ struct ProfileView: View {
                     }
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("profile-account-hub")
+
+                    Text(accountStatusLine)
+                        .font(GlassFont.appFont(12))
+                        .foregroundStyle(Color.glassComment)
+                        .lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
 
                     // 设备 ID（4 位数字，点击复制完整 ID）
                     Button {
@@ -321,16 +331,27 @@ struct ProfileView: View {
                     .foregroundStyle(Color.glassComment.opacity(0.6))
             }
 
-            Divider().overlay(Color.glassComment.opacity(0.16))
-
             // 三项统计：听歌时长 / 最近播放 / 音乐收藏
-            HStack(spacing: 0) {
-                profileStat(value: listeningTimeText, label: "听歌时长", identifier: "profile-stat-time")
-                profileStatDivider
-                profileStat(value: "\(player.history.count)", unit: "首", label: "最近播放", identifier: "profile-stat-history")
-                profileStatDivider
-                profileStat(value: "\(favoritesCount)", unit: "首", label: "音乐收藏", identifier: "profile-stat-favorites")
+            Group {
+                if dynamicTypeSize.isAccessibilitySize || profileTextScale > 1.2 {
+                    VStack(spacing: 12) {
+                        profileStat(value: listeningTimeText, label: "听歌时长", identifier: "profile-stat-time")
+                        profileStat(value: "\(player.history.count)", unit: "首", label: "最近播放", identifier: "profile-stat-history")
+                        profileStat(value: "\(favoritesCount)", unit: "首", label: "音乐收藏", identifier: "profile-stat-favorites")
+                    }
+                } else {
+                    HStack(spacing: 0) {
+                        profileStat(value: listeningTimeText, label: "听歌时长", identifier: "profile-stat-time")
+                        profileStatDivider
+                        profileStat(value: "\(player.history.count)", unit: "首", label: "最近播放", identifier: "profile-stat-history")
+                        profileStatDivider
+                        profileStat(value: "\(favoritesCount)", unit: "首", label: "音乐收藏", identifier: "profile-stat-favorites")
+                    }
+                }
             }
+            .padding(.vertical, 14)
+            .padding(.horizontal, 8)
+            .background { RoundedRectangle(cornerRadius: 14).fill(Color.glassLabel.opacity(0.055)) }
 
             if (platformPrefs.isEnabled(SearchProvider.qq) && qqAuth.isLoggedIn)
                 || (platformPrefs.isEnabled(SearchProvider.kugou) && kugouAuth.isLoggedIn) {
@@ -339,7 +360,7 @@ struct ProfileView: View {
         }
         .padding(18)
         .background {
-            GlassPane(shape: RoundedRectangle(cornerRadius: 28, style: .continuous))
+            GlassPane(shape: RoundedRectangle(cornerRadius: 20, style: .continuous))
         }
         .glassCardShadow(radius: 10, y: 4)
     }
@@ -348,7 +369,7 @@ struct ProfileView: View {
         VStack(spacing: 4) {
             HStack(alignment: .firstTextBaseline, spacing: 2) {
                 Text(value)
-                    .font(GlassFont.appFont(16, .bold))
+                    .font(GlassFont.appFont(19, .bold))
                     .foregroundStyle(Color.glassLabel)
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
@@ -438,7 +459,10 @@ struct ProfileView: View {
 
     /// 快捷入口：2×2 卡片（音乐收藏 / 播放历史 / 自定义字体 / 账号与登录）
     private var quickEntriesGrid: some View {
-        LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
+        VStack(alignment: .leading, spacing: 10) {
+            SectionHeader(title: isEnglish ? "Your collection" : "我的收藏")
+            LazyVGrid(columns: dynamicTypeSize.isAccessibilitySize || profileTextScale > 1.2
+                      ? [GridItem(.flexible())] : [GridItem(.adaptive(minimum: 145), spacing: 10)], spacing: 10) {
             quickEntryCard(
                 slot: .fav,
                 title: "音乐收藏",
@@ -454,34 +478,61 @@ struct ProfileView: View {
                 identifier: "profile-entry-history"
             ) { showHistory = true }
             .tabComponentEntrance(3)
-
+            }
+            SectionHeader(title: isEnglish ? "Preferences" : "偏好设置")
+                .padding(.top, 8)
+            VStack(spacing: 0) {
             quickEntryCard(
                 slot: .font,
                 title: "自定义字体",
                 subtitle: FontManager.installedFontName == nil ? "默认字体" : "已启用",
-                identifier: "profile-entry-font"
+                identifier: "profile-entry-font", compact: true
             ) { showCustomFontSheet = true }
             .glassZoomSource(.fonts, in: profileTransition)
             .tabComponentEntrance(4)
-
+            Divider().padding(.leading, 60)
             quickEntryCard(
                 slot: .profile,
                 title: "账号与登录",
                 subtitle: hasVisibleAccountLogin ? accountStatusLine : "登录 \(platformPrefs.summaryText)",
-                identifier: "profile-entry-accounts"
+                identifier: "profile-entry-accounts", compact: true
             ) {
                 GlassHaptics.tap()
                 showAccountHub = true
             }
             .tabComponentEntrance(5)
+            }
+            .background { GlassPane(shape: RoundedRectangle(cornerRadius: 20, style: .continuous)) }
         }
     }
 
-    private func quickEntryCard(slot: GlassIconSlot, title: String, subtitle: String, identifier: String, action: @escaping () -> Void) -> some View {
+    private func quickEntryCard(slot: GlassIconSlot, title: String, subtitle: String, identifier: String, compact: Bool = false, action: @escaping () -> Void) -> some View {
         Button {
             GlassHaptics.tap()
             action()
         } label: {
+            if compact {
+                HStack(spacing: 12) {
+                    GlassIcon(slot: slot, size: 36)
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(title)
+                            .font(GlassFont.appFont(15, .semibold))
+                            .foregroundStyle(Color.glassLabel)
+                        Text(subtitle)
+                            .font(GlassFont.appFont(12))
+                            .foregroundStyle(Color.glassComment)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    Spacer(minLength: 8)
+                    Image(systemName: "chevron.forward")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(Color.glassComment)
+                }
+                .padding(14)
+                .frame(minHeight: 60)
+                .contentShape(Rectangle())
+            } else {
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
                     GlassIcon(slot: slot, size: 40)
@@ -493,9 +544,9 @@ struct ProfileView: View {
                 }
                 Spacer(minLength: 4)
                 Text(title)
-                    .font(GlassFont.appFont(14.5, .semibold))
+                    .font(GlassFont.appFont(16, .semibold))
                     .foregroundStyle(Color.glassLabel)
-                    .lineLimit(1)
+                    .fixedSize(horizontal: false, vertical: true)
                 Text(subtitle)
                     .font(GlassFont.appFont(11))
                     .foregroundStyle(Color.glassComment)
@@ -505,12 +556,13 @@ struct ProfileView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             .padding(14)
-            .frame(maxWidth: .infinity, minHeight: 108, alignment: .topLeading)
+            .frame(maxWidth: .infinity, minHeight: 118, alignment: .topLeading)
             .background {
-                GlassPane(shape: RoundedRectangle(cornerRadius: 22, style: .continuous))
+                GlassPane(shape: RoundedRectangle(cornerRadius: 20, style: .continuous))
             }
             .glassCardShadow(radius: 8, y: 3)
-            .contentShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+            }
         }
         .buttonStyle(GlassPressButtonStyle(scale: 0.97))
         .accessibilityIdentifier(identifier)
@@ -664,8 +716,11 @@ struct AccountHubSheet: View {
             ZStack {
                 GlassBackdrop(frosted: true)
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 14) {
+                    VStack(alignment: .leading, spacing: 22) {
                         SectionHeader(title: "账号")
+                        Text(isEnglish ? "Connect your music services" : "连接音乐平台")
+                            .font(GlassFont.appFont(13))
+                            .foregroundStyle(Color.glassComment)
                         if platformPrefs.isEnabled(SearchProvider.netease) {
                             neteaseCard
                             SavedAccountsSection(platform: .netease)
@@ -686,7 +741,7 @@ struct AccountHubSheet: View {
                             .foregroundStyle(Color.glassComment)
                             .padding(.horizontal, 4)
                     }
-                    .padding(16)
+                    .padding(20)
                 }
                 .glassScrollIndicatorsHidden()
 
@@ -1502,7 +1557,7 @@ struct SettingsView: View {
             GlassBackdrop(frosted: true)
             ScrollViewReader { scrollProxy in
             ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: 22) {
                     Color.clear.frame(height: 0).id("settings-top").accessibilityHidden(true)
                     if !isSearchingSettings && settingsCategory == nil {
                         SettingsCategoryDashboard(version: appVersionString) { category in
@@ -1537,7 +1592,7 @@ struct SettingsView: View {
                     }
                     footerNote
                 }
-                .padding(.horizontal, 16)
+                .padding(.horizontal, 20)
                 .padding(.top, 8)
                 .padding(.bottom, 40)
                 .frame(maxWidth: 860)

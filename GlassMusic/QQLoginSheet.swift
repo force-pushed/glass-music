@@ -26,22 +26,10 @@ struct QQLoginSheet: View {
                     .frame(width: 38, height: 4)
                     .padding(.top, 12)
 
-                HStack {
-                    Text("登录 QQ 音乐")
-                        .font(GlassFont.appFont(20, .bold))
-                        .foregroundStyle(Color.glassLabel)
-                    Spacer()
-                    Button {
-                        GlassHaptics.tap()
-                        dismiss()
-                    } label: {
-                        Image(systemName: "xmark.circle.fill")
-                            .font(.system(size: 22))
-                            .foregroundStyle(Color.glassComment)
-                    }
-                    .buttonStyle(GlassPressButtonStyle(scale: 0.9))
+                LoginPlatformHeading(imageName: "BrandQQ", title: "登录 QQ 音乐") {
+                    dismiss()
                 }
-                .padding(.horizontal, 24)
+                .padding(.horizontal, 20)
 
                 Picker("登录方式", selection: $mode) {
                     ForEach(QQLoginMode.allCases) { m in
@@ -49,7 +37,7 @@ struct QQLoginSheet: View {
                     }
                 }
                 .pickerStyle(.segmented)
-                .padding(.horizontal, 24)
+                .padding(.horizontal, 20)
 
                 Group {
                     switch mode {
@@ -79,30 +67,11 @@ struct QQQRLoginPanel: View {
     @State private var pollTask: Task<Void, Never>?
 
     var body: some View {
-        VStack(spacing: 22) {
-            Spacer()
-            Image(systemName: "beats.headphones")
-                .font(.system(size: 54, weight: .light))
-                .foregroundStyle(LinearGradient.glassAccent)
-            Text("Glass Music")
-                .font(GlassFont.appFont(34, .bold))
-                .foregroundStyle(Color.glassLabel)
-            Text("登录 QQ 音乐，同步你的歌单")
-                .font(GlassFont.appFont(14))
-                .foregroundStyle(Color.glassComment)
-
+        LoginQRCard(title: "登录 QQ 音乐，同步你的歌单") {
             qrArea
-                .frame(width: 250, height: 250)
-                .padding(18)
-                .background { GlassSurface(shape: RoundedRectangle(cornerRadius: 30, style: .continuous)) }
-                .clipShape(RoundedRectangle(cornerRadius: 30, style: .continuous))
-                .shadow(color: .black.opacity(0.2), radius: 20, y: 10)
-
+        } status: {
             statusView
-
-            Spacer()
         }
-        .padding(.horizontal, 28)
         .onAppear { start() }
         .onDisappear { pollTask?.cancel() }
     }
@@ -129,9 +98,9 @@ struct QQQRLoginPanel: View {
                         start()
                     }
                 }
-                .foregroundStyle(Color.glassLabel)
+                .foregroundStyle(Color.white)
                 .frame(width: 210, height: 210)
-                .background(.black.opacity(0.55))
+                .background(.black.opacity(0.78))
                 .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
             }
         }
@@ -169,7 +138,7 @@ struct QQQRLoginPanel: View {
                 }
             }
         }
-        .frame(height: 44)
+        .frame(minHeight: 44)
     }
 
     private var isExpired: Bool {

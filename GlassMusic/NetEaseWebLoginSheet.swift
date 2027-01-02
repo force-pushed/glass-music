@@ -20,12 +20,8 @@ struct NetEaseWebLoginPanel: View {
 
     var body: some View {
         let _ = theme.accent
-        VStack(spacing: 10) {
-            Text("在下方电脑版网页中登录网易云音乐（扫码 / 手机号 / 邮箱均可），登录成功后自动同步；也可手动点击「同步登录状态」")
-                .font(GlassFont.appFont(12))
-                .foregroundStyle(Color.glassComment)
-                .multilineTextAlignment(.center)
-                .padding(.horizontal, 20)
+        VStack(spacing: 14) {
+            LoginInstructionCard(text: "在下方电脑版网页中登录网易云音乐（扫码 / 手机号 / 邮箱均可），登录成功后自动同步；也可手动点击「同步登录状态」")
 
             ZStack {
                 NetEaseWebView(onLoaded: { pageLoaded = true })
@@ -62,8 +58,8 @@ struct NetEaseWebLoginPanel: View {
                 .font(GlassFont.appFont(14, .semibold))
                 .foregroundStyle(Color.white)
                 .frame(maxWidth: .infinity)
-                .padding(.vertical, 12)
-                .background(Color.glassAmber, in: Capsule())
+                .frame(minHeight: 48)
+                .background(Color.glassAmber, in: RoundedRectangle(cornerRadius: 20))
             }
             .buttonStyle(GlassPressButtonStyle(scale: 0.96))
             .disabled(syncing)

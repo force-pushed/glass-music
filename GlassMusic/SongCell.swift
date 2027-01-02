@@ -36,12 +36,12 @@ struct SongCell: View {
     private var rowContent: some View {
         HStack(spacing: GlassListSpacing.row) {
             if showCover {
-                CoverImage(url: song.coverURL, size: 46, cornerRadius: 10)
+                CoverImage(url: song.coverURL, size: 50, cornerRadius: 12)
             }
-            VStack(alignment: .leading, spacing: 3) {
+            VStack(alignment: .leading, spacing: 5) {
                 HStack(spacing: 6) {
                     Text(song.name)
-                        .font(GlassFont.appFont(15, isCurrent ? .semibold : .regular))
+                        .font(GlassFont.appFont(15, isCurrent ? .bold : .medium))
                         .foregroundStyle(isCurrent ? Color.glassAmber : (forceLightText ? Color.white : Color.glassLabel))
                         .lineLimit(1)
                         .truncationMode(.tail)
@@ -65,16 +65,21 @@ struct SongCell: View {
             }
             .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
             Spacer(minLength: 0)
-            if isCurrent && player.isPlaying {
-                NowPlayingIndicator()
-            } else {
-                Text(song.formattedDuration)
-                    .font(GlassFont.appFont(12, .regular, .monospaced))
-                    .foregroundStyle(forceLightText ? Color.white.opacity(0.62) : Color.glassComment)
+            Group {
+                if isCurrent && player.isPlaying {
+                    NowPlayingIndicator()
+                        .accessibilityLabel(glassLocalized("正在播放", "Now playing"))
+                } else {
+                    Text(song.formattedDuration)
+                        .font(GlassFont.appFont(12, .regular, .monospaced))
+                        .foregroundStyle(forceLightText ? Color.white.opacity(0.68) : Color.glassComment)
+                }
             }
+            .frame(minWidth: 32, alignment: .trailing)
         }
         .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
         .padding(.vertical, GlassListSpacing.rowVertical)
+        .frame(minHeight: 48)
         .contentShape(Rectangle())
         .scaleEffect(isCurrent ? 1.012 : 1)
         .animation(.spring(response: 0.28, dampingFraction: 0.86), value: isCurrent)
@@ -151,7 +156,13 @@ struct SongCell: View {
                 rowContent
                     .padding(.horizontal, 10)
                     .background {
-                                            GlassPane(shape: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                                            ZStack {
+                            GlassPane(shape: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                            if isCurrent {
+                                RoundedRectangle(cornerRadius: 20, style: .continuous)
+                                    .strokeBorder(Color.glassAmber.opacity(0.38), lineWidth: 1)
+                            }
+                        }
                     }
             } else {
                 rowContent

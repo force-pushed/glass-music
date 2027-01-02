@@ -737,9 +737,9 @@ struct PlayerView: View {
                 Image(systemName: "chevron.left")
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(playerButtonText)
-                    .frame(width: 38, height: 38)
+                    .frame(width: 44, height: 44)
                     .background {
-                        playerButtonSurface(size: 38)
+                        playerButtonSurface(size: 44)
                     }
                     .clipShape(Circle())
             }
@@ -749,23 +749,24 @@ struct PlayerView: View {
 
             Spacer(minLength: 0)
 
-            VStack(spacing: 2) {
+            VStack(spacing: 4) {
                 HStack(spacing: 6) {
                     if player.isBuffering {
                         GlassLoader(size: .mini, color: palette.secondary)
                     }
                     Text(LocalizedStringKey(player.isBuffering ? "加载中…" : (player.isPlaying ? "正在播放" : "已暂停")))
-                        .font(GlassFont.appFont(12, .semibold))
+                        .font(GlassFont.appFont(14, .semibold))
                         .foregroundStyle(palette.secondary)
                         .lineLimit(1)
                 }
                 Text(headerSubtitle)
-                    .font(GlassFont.appFont(10))
+                    .font(GlassFont.appFont(11))
                     .foregroundStyle(palette.secondary.opacity(0.85))
                     .lineLimit(1)
                     .truncationMode(.tail)
             }
-            .frame(minWidth: 118, maxWidth: 190)
+            .frame(minWidth: 0, maxWidth: 190)
+            .frame(minHeight: 44)
             .contentShape(Rectangle())
             .onTapGesture {
                 GlassHaptics.tap()
@@ -791,9 +792,9 @@ struct PlayerView: View {
                 Image(systemName: localLibrary.containsSong(song) ? "heart.fill" : "heart")
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(localLibrary.containsSong(song) ? Color(red: 0.95, green: 0.33, blue: 0.42) : playerButtonText)
-                    .frame(width: 38, height: 38)
+                    .frame(width: 44, height: 44)
                     .background {
-                        playerButtonSurface(size: 38, active: localLibrary.containsSong(song))
+                        playerButtonSurface(size: 44, active: localLibrary.containsSong(song))
                     }
                     .clipShape(Circle())
             }
@@ -809,9 +810,9 @@ struct PlayerView: View {
                 Image(systemName: "ellipsis")
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(playerButtonText)
-                    .frame(width: 38, height: 38)
+                    .frame(width: 44, height: 44)
                     .background {
-                        playerButtonSurface(size: 38)
+                        playerButtonSurface(size: 44)
                     }
                     .clipShape(Circle())
             }
@@ -821,7 +822,7 @@ struct PlayerView: View {
         }
         .padding(.horizontal, 20)
         .padding(.top, 2)
-        .padding(.bottom, 1)
+        .padding(.bottom, 4)
     }
 
     private var playerMoreActionsPanel: some View {
@@ -945,7 +946,7 @@ struct PlayerView: View {
     }
 
     private func coverSize(in geo: GeometryProxy) -> CGFloat {
-        min(280, min(geo.size.width * 0.60, geo.size.height * 0.44))
+        min(320, min(geo.size.width * 0.72, geo.size.height * 0.40))
     }
 
     private func vinylAlbumPanel(geo: GeometryProxy) -> some View {
@@ -953,7 +954,7 @@ struct PlayerView: View {
         let showPreview = !lyrics.isEmpty
         return VStack(spacing: 12) {
             vinylCompactHeader
-                .padding(.horizontal, 18)
+                .padding(.horizontal, 20)
                 .padding(.top, 0)
 
             Spacer(minLength: 0)
@@ -992,7 +993,7 @@ struct PlayerView: View {
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 7) {
                     Text(song?.name ?? "未在播放")
-                        .font(GlassFont.appFont(15, .semibold))
+                        .font(GlassFont.appFont(17, .semibold))
                         .foregroundStyle(albumTitleForeground)
                         .lineLimit(1)
                         .truncationMode(.tail)
@@ -1006,7 +1007,7 @@ struct PlayerView: View {
                     }
                 }
                 Text(subtitle)
-                    .font(GlassFont.appFont(12, .medium))
+                    .font(GlassFont.appFont(13, .medium))
                     .foregroundStyle(albumArtistForeground)
                     .lineLimit(1)
                     .truncationMode(.tail)
@@ -1025,13 +1026,13 @@ struct PlayerView: View {
                     Image(systemName: "heart.fill")
                         .font(.system(size: 17, weight: .semibold))
                         .foregroundStyle(albumTitleForeground)
-                        .frame(width: 38, height: 38)
+                        .frame(width: 44, height: 44)
                         .contentShape(Rectangle())
                 } else {
                     Image(systemName: "heart")
                         .font(.system(size: 17, weight: .semibold))
                         .foregroundStyle(albumTitleForeground.opacity(0.78))
-                        .frame(width: 38, height: 38)
+                        .frame(width: 44, height: 44)
                         .contentShape(Rectangle())
                 }
             }
@@ -1048,7 +1049,7 @@ struct PlayerView: View {
                 Image(systemName: "ellipsis")
                     .font(.system(size: 17, weight: .semibold))
                     .foregroundStyle(albumTitleForeground.opacity(0.82))
-                    .frame(width: 38, height: 38)
+                    .frame(width: 44, height: 44)
                     .contentShape(Rectangle())
             }
         }
@@ -1057,13 +1058,13 @@ struct PlayerView: View {
 
     private var vinylMiniLyricsPreview: some View {
         let rows = lyricPreviewRows
-        return VStack(spacing: 5) {
+        return VStack(alignment: .leading, spacing: 4) {
             if rows.isEmpty {
                 Text("暂无歌词，点击唱盘查看完整歌词")
                     .font(GlassFont.appFont(12))
                     .foregroundStyle(albumPreviewDimForeground)
                     .lineLimit(1)
-                    .frame(maxWidth: .infinity)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             } else {
                 ForEach(Array(rows.enumerated()), id: \.offset) { _, item in
                     HStack(spacing: 6) {
@@ -1076,12 +1077,16 @@ struct PlayerView: View {
                             .lineLimit(1)
                             .minimumScaleFactor(0.7)
                     }
-                    .frame(maxWidth: .infinity)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
         }
-        .frame(height: 5 * 18 + 4 * 3)
-        .padding(.horizontal, 40)
+        .frame(height: 5 * 16 + 4 * 3)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 5)
+        .background(palette.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .frame(maxWidth: 540)
+        .padding(.horizontal, 24)
         .contentShape(Rectangle())
         .onTapGesture { toggleLyrics() }
     }
@@ -1191,7 +1196,7 @@ struct PlayerView: View {
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 7) {
                     Text(song?.name ?? "未在播放")
-                        .font(GlassFont.appFont(15, .semibold))
+                        .font(GlassFont.appFont(17, .semibold))
                         .foregroundStyle(albumTitleForeground)
                         .lineLimit(1)
                         .truncationMode(.tail)
@@ -1205,7 +1210,7 @@ struct PlayerView: View {
                     }
                 }
                 Text(subtitle)
-                    .font(GlassFont.appFont(12, .medium))
+                    .font(GlassFont.appFont(13, .medium))
                     .foregroundStyle(albumArtistForeground)
                     .lineLimit(1)
                     .truncationMode(.tail)
@@ -1223,7 +1228,7 @@ struct PlayerView: View {
                 Image(systemName: localLibrary.containsSong(song) ? "heart.fill" : "heart")
                     .font(.system(size: 17, weight: .semibold))
                     .foregroundStyle(localLibrary.containsSong(song) ? albumTitleColor : albumTitleColor.opacity(0.78))
-                    .frame(width: 38, height: 38)
+                    .frame(width: 44, height: 44)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -1239,7 +1244,7 @@ struct PlayerView: View {
                 Image(systemName: "ellipsis")
                     .font(.system(size: 17, weight: .semibold))
                     .foregroundStyle(albumTitleForeground.opacity(0.82))
-                    .frame(width: 38, height: 38)
+                    .frame(width: 44, height: 44)
                     .contentShape(Rectangle())
             }
         }
@@ -1405,7 +1410,7 @@ struct PlayerView: View {
 
     private func classicAlbumPanel(geo: GeometryProxy) -> some View {
         let size = coverSize(in: geo)
-        return VStack(spacing: 12) {
+        return VStack(spacing: 14) {
             Spacer(minLength: 0)
 
             Button {
@@ -1423,18 +1428,18 @@ struct PlayerView: View {
                             // 次色光晕（反向呼吸，增加层次）
                             Circle()
                                 .fill(palette.secondary.opacity(0.15))
-                                .frame(width: size * 1.10, height: size * 1.10)
+                                .frame(width: size * 1.06, height: size * 1.06)
                                 .blur(radius: 40)
                                 .scaleEffect(1.0)
                             // 液态玻璃托盘（圆形模式用圆形托盘）
                             if circularCover {
                                 GlassPane(shape: Circle())
-                                    .frame(width: size * 1.10, height: size * 1.10)
+                                    .frame(width: size * 1.06, height: size * 1.06)
                                     .shadow(color: .black.opacity(0.28), radius: 26, y: 12)
                                     .offset(y: 0)
                             } else {
                                 GlassPane(shape: RoundedRectangle(cornerRadius: min(30, size * 0.10), style: .continuous))
-                                    .frame(width: size * 1.10, height: size * 1.10)
+                                    .frame(width: size * 1.06, height: size * 1.06)
                                     .shadow(color: .black.opacity(0.28), radius: 26, y: 12)
                                     .offset(y: 0)
                             }
@@ -1445,7 +1450,7 @@ struct PlayerView: View {
                         .frame(width: size, height: size)
                         .artworkSlot(lyrics: false)
                 }
-                .frame(width: size * 1.10, height: size * 1.10)
+                .frame(width: size * 1.06, height: size * 1.06)
                 .contentShape(Rectangle())
             }
             .buttonStyle(GlassPressButtonStyle(scale: 0.96))
@@ -1453,14 +1458,14 @@ struct PlayerView: View {
             .accessibilityIdentifier("player-artwork")
             .modifier(Layoutable(part: .cover, enabled: layoutMode, data: $layoutData))
 
-            VStack(spacing: 6) {
+            VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 8) {
                     Text(song?.name ?? "未在播放")
-                        .font(GlassFont.appFont(22, .bold))
+                        .font(GlassFont.appFont(26, .bold))
                         .foregroundStyle(albumTitleForeground)
                         .lineLimit(2)
                         .minimumScaleFactor(0.55)
-                        .multilineTextAlignment(.center)
+                        .multilineTextAlignment(.leading)
                         .shadow(color: albumGlow(albumTitleColor, strong: true), radius: albumTextGlow ? 10 : 0, y: 2)
                     if showSongVIPBadge, song?.isVIP == true {
                         Text("VIP")
@@ -1482,7 +1487,8 @@ struct PlayerView: View {
                     .contentShape(Rectangle())
                     .onTapGesture { openArtistHome() }
             }
-            .padding(.horizontal, 36)
+            .frame(maxWidth: 560, alignment: .leading)
+            .padding(.horizontal, 24)
             .modifier(Layoutable(part: .title, enabled: layoutMode, data: $layoutData))
 
 
@@ -1500,13 +1506,13 @@ struct PlayerView: View {
     /// 封面下歌词阅览：最多 5 行，跟随当前播放行自动滚动预览
     private var lyricPreviewBox: some View {
         let rows = lyricPreviewRows
-        return VStack(spacing: 3) {
+        return VStack(alignment: .leading, spacing: 3) {
             if rows.isEmpty {
                 Text("暂无歌词，点击封面查看完整歌词")
                     .font(GlassFont.appFont(12))
                     .foregroundStyle(albumPreviewDimForeground)
                     .lineLimit(1)
-                    .frame(maxWidth: .infinity)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             } else {
                 ForEach(Array(rows.enumerated()), id: \.offset) { index, item in
                     HStack(spacing: 6) {
@@ -1514,18 +1520,25 @@ struct PlayerView: View {
                             .font(GlassFont.appFont(8))
                             .foregroundStyle(item.isCurrent ? albumPreviewLyricColor : albumPreviewDimColor.opacity(0.5))
                         Text(item.text)
-                            .font(GlassFont.appFont(12, item.isCurrent ? .semibold : .regular))
+                            .font(GlassFont.appFont(item.isCurrent ? 14 : 12, item.isCurrent ? .semibold : .regular))
                             .foregroundStyle(item.isCurrent ? albumPreviewForeground : albumPreviewDimForeground)
                             .lineLimit(1)
                             .minimumScaleFactor(0.7)
                             .shadow(color: albumGlow(item.isCurrent ? albumPreviewLyricColor : albumPreviewDimColor), radius: albumTextGlow && item.isCurrent ? 8 : 0, y: 1)
                     }
-                    .frame(maxWidth: .infinity)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
         }
-        .frame(height: 5 * 18 + 4 * 3)
-        .padding(.horizontal, 40)
+        .frame(height: 5 * 16 + 4 * 3, alignment: .center)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 5)
+        .background {
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .fill(palette.secondary.opacity(0.08))
+        }
+        .frame(maxWidth: 560)
+        .padding(.horizontal, 24)
         .contentShape(Rectangle())
         .onTapGesture { toggleLyrics() }
     }
@@ -1576,7 +1589,7 @@ struct PlayerView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 5) {
                         Text(song?.name ?? "")
-                            .font(GlassFont.appFont(14, .semibold))
+                            .font(GlassFont.appFont(16, .semibold))
                             .foregroundStyle(palette.text)
                             .lineLimit(1)
                             .truncationMode(.tail)
@@ -1591,7 +1604,7 @@ struct PlayerView: View {
                     }
                     HStack(spacing: 8) {
                         Text(song?.artists ?? "")
-                            .font(GlassFont.appFont(12))
+                            .font(GlassFont.appFont(13))
                             .foregroundStyle(palette.secondary)
                             .lineLimit(1)
                             .truncationMode(.tail)
@@ -1606,7 +1619,7 @@ struct PlayerView: View {
 
                 Spacer(minLength: 0)
             }
-            .padding(.horizontal, 18)
+            .padding(.horizontal, 20)
             .padding(.top, 0)
             .padding(.bottom, 0)
 
@@ -1703,11 +1716,11 @@ struct PlayerView: View {
 
     /// 底部控制栏估算高度（单行控制后降低，给歌词视口更多空间）
     /// 底部控制栏预留高度（越小歌词视口越大；需 >= 控制栏实际高度避免遮挡；可视化开启时控制栏更高）
-    private var deckInset: CGFloat { 102 }
+    private var deckInset: CGFloat { coverPlayerStyle == .vinyl ? 102 : 124 }
 
     @ViewBuilder
     private func controlDeck(bottomInset: CGFloat) -> some View {
-        VStack(spacing: 0) {
+        VStack(spacing: coverPlayerStyle == .vinyl ? 0 : 4) {
             if coverPlayerStyle == .vinyl {
                 vinylKumoneProgress
                 .offset(y: VinylLayoutDefaults.progressY)
@@ -1729,7 +1742,7 @@ struct PlayerView: View {
                 deckGrabber
             }
         }
-        .padding(.horizontal, 24)
+        .padding(.horizontal, 20)
         .padding(.top, 10)
         .padding(.bottom, max(12, bottomInset + 4))
         .frame(maxWidth: .infinity)
@@ -1862,7 +1875,7 @@ struct PlayerView: View {
         let isAppleMusicStyle = playerButtonStyle == .appleMusic
         let trackColor: Color = isAppleMusicStyle ? .white.opacity(0.18) : palette.secondary.opacity(0.26)
         let timeColor: Color = isAppleMusicStyle ? .white.opacity(0.58) : palette.secondary
-        return VStack(spacing: 1) {
+        return VStack(spacing: 3) {
             SeekBar(accent: accentOverride ?? progressAccent, track: trackColor,
                     style: styleOverride ?? progressBarStyle, animate: playerVisualsActive)
             HStack(spacing: 6) {
@@ -1870,12 +1883,12 @@ struct PlayerView: View {
                     seekPillButton("gobackward.15") { player.seekBy(-15) }
                 }
                 PlaybackTimeLabel()
-                    .font(GlassFont.appFont(10, .regular, .monospaced))
+                    .font(GlassFont.appFont(12, .regular, .monospaced))
                     .foregroundStyle(timeColor)
                     .frame(minWidth: 34, alignment: .leading)
                 Spacer(minLength: 0)
                 PlaybackTimeLabel(showDuration: true)
-                    .font(GlassFont.appFont(10, .regular, .monospaced))
+                    .font(GlassFont.appFont(12, .regular, .monospaced))
                     .foregroundStyle(timeColor)
                     .frame(minWidth: 34, alignment: .trailing)
                 if !isAppleMusicStyle {
@@ -1893,7 +1906,7 @@ struct PlayerView: View {
             Image(systemName: icon)
                 .font(.system(size: 11, weight: .semibold))
                 .foregroundStyle(palette.secondary)
-                .frame(width: 30, height: 22)
+                .frame(width: 36, height: 26)
                 .contentShape(Rectangle())
         }
         .buttonStyle(GlassPressButtonStyle())
@@ -2071,6 +2084,7 @@ struct PlayerView: View {
                 .clipShape(Circle())
         }
         .buttonStyle(GlassPressButtonStyle())
+        .accessibilityIdentifier("player-queue")
         .modifier(Layoutable(part: .queue, enabled: layoutMode, data: $layoutData))
     }
 
@@ -3533,7 +3547,7 @@ struct PlayerSettingsSheet: View {
     }
 
     private var coverPlayerStyleSelector: some View {
-        VStack(alignment: .leading, spacing: 9) {
+        VStack(alignment: .leading, spacing: 13) {
             Text("播放器风格")
                 .font(GlassFont.appFont(13, .semibold))
                 .foregroundStyle(Color.glassLabel)
@@ -3570,7 +3584,7 @@ struct PlayerSettingsSheet: View {
                     .frame(maxWidth: .infinity)
                     .background(
                         selected ? Color.glassAmber.opacity(0.12) : Color.primary.opacity(0.035),
-                        in: RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        in: RoundedRectangle(cornerRadius: 20, style: .continuous)
                     )
                     .overlay {
                         RoundedRectangle(cornerRadius: 14, style: .continuous)
@@ -3614,7 +3628,7 @@ struct PlayerSettingsSheet: View {
         let _ = theme.accent
         GlassNavigationStack {
             ScrollView {
-                LazyVStack(spacing: 12) {
+                LazyVStack(spacing: 16) {
                     playingCard
                     appleMusicCard
                     lyricDisplayCard
@@ -3622,7 +3636,7 @@ struct PlayerSettingsSheet: View {
                     layoutCard
                     coverCard
                 }
-                .padding(.horizontal, 16)
+                .padding(.horizontal, 20)
                 .padding(.vertical, 16)
                 .frame(maxWidth: 760)
                 .frame(maxWidth: .infinity)
@@ -3674,7 +3688,7 @@ struct PlayerSettingsSheet: View {
 
     /// 设置卡片容器：液态玻璃圆角卡片
     private func settingCard<Content: View>(_ title: String, isExpanded: Binding<Bool>? = nil, @ViewBuilder content: () -> Content) -> some View {
-        VStack(alignment: .leading, spacing: 9) {
+        VStack(alignment: .leading, spacing: 13) {
             if let isExpanded {
                 Button {
                     withAnimation(.spring(response: 0.42, dampingFraction: 0.86)) {
@@ -3684,7 +3698,7 @@ struct PlayerSettingsSheet: View {
                 } label: {
                     HStack(spacing: 10) {
                         Text(LocalizedStringKey(title))
-                            .font(GlassFont.appFont(13, .bold))
+                            .font(GlassFont.appFont(16, .bold))
                             .foregroundStyle(Color.glassLabel)
                         Spacer()
                         Image(systemName: "chevron.down")
@@ -3693,7 +3707,7 @@ struct PlayerSettingsSheet: View {
                             .rotationEffect(.degrees(isExpanded.wrappedValue ? 0 : -90))
                             .frame(width: 24, height: 24)
                     }
-                    .frame(minHeight: 38)
+                    .frame(minHeight: 44)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(GlassPressButtonStyle(scale: 0.98))
@@ -3705,16 +3719,16 @@ struct PlayerSettingsSheet: View {
                 }
             } else {
                 Text(LocalizedStringKey(title))
-                    .font(GlassFont.appFont(14, .bold))
+                    .font(GlassFont.appFont(16, .bold))
                     .foregroundStyle(Color.glassLabel)
                 content()
             }
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 12)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 14)
         .frame(maxWidth: .infinity, alignment: .leading)
             .background {
-                PlayerSettingsLiquidGlass(shape: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                PlayerSettingsLiquidGlass(shape: RoundedRectangle(cornerRadius: 20, style: .continuous))
             }
     }
 

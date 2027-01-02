@@ -8,50 +8,37 @@ struct KugouLoginSheet: View {
     @State private var qr: KugouMusicAPI.QRLogin?
     @State private var status: QRStatus = .loading
     @State private var timer: Timer?
+    var showsHeader = true
 
     var body: some View {
         let _ = theme.accent
         ZStack {
             GlassBackdrop(frosted: true)
             VStack(spacing: 18) {
-                Capsule()
-                    .fill(Color.glassComment.opacity(0.3))
-                    .frame(width: 38, height: 4)
-                    .padding(.top, 12)
-
-                HStack {
-                    Text("登录酷狗音乐")
-                        .font(GlassFont.appFont(20, .bold))
-                        .foregroundStyle(Color.glassLabel)
-                    Spacer()
-                    Button {
-                        GlassHaptics.tap()
+                if showsHeader {
+                    Capsule()
+                        .fill(Color.glassComment.opacity(0.3))
+                        .frame(width: 38, height: 4)
+                        .padding(.top, 12)
+                    LoginPlatformHeading(imageName: "BrandKugou", title: "登录酷狗音乐") {
                         dismiss()
-                    } label: {
-                        Image(systemName: "xmark.circle.fill")
-                            .font(.system(size: 22))
-                            .foregroundStyle(Color.glassComment)
                     }
-                    .buttonStyle(GlassPressButtonStyle(scale: 0.9))
+                    .padding(.horizontal, 20)
                 }
-                .padding(.horizontal, 24)
 
-                qrArea
-                    .frame(width: 250, height: 250)
-                    .padding(18)
-                    .background { GlassSurface(shape: RoundedRectangle(cornerRadius: 30, style: .continuous)) }
-                    .clipShape(RoundedRectangle(cornerRadius: 30, style: .continuous))
-                    .shadow(color: .black.opacity(0.2), radius: 20, y: 10)
+                LoginQRCard(title: "请使用酷狗音乐 App 扫码") {
+                    qrArea
+                } status: {
+                    VStack(spacing: 10) {
+                        statusView
+                        Text("请使用酷狗音乐 App 扫码。登录成功后会保存移动端 token、设备 mid 和 dfid，用于同步云端歌单。")
+                            .font(GlassFont.appFont(11))
+                            .foregroundStyle(Color.glassComment)
+                            .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
 
-                statusView
-
-                Text("请使用酷狗音乐 App 扫码。登录成功后会保存移动端 token、设备 mid 和 dfid，用于同步云端歌单。")
-                    .font(GlassFont.appFont(11))
-                    .foregroundStyle(Color.glassComment)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 28)
-
-                Spacer(minLength: 0)
             }
         }
         .onAppear { startLogin() }
@@ -76,9 +63,9 @@ struct KugouLoginSheet: View {
                         startLogin()
                     }
                 }
-                .foregroundStyle(Color.glassLabel)
+                .foregroundStyle(Color.white)
                 .frame(width: 210, height: 210)
-                .background(.black.opacity(0.55))
+                .background(.black.opacity(0.78))
                 .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
             }
         }
@@ -104,7 +91,7 @@ struct KugouLoginSheet: View {
         .font(GlassFont.appFont(13))
         .foregroundStyle(isError ? Color.red.opacity(0.85) : Color.glassComment)
         .multilineTextAlignment(.center)
-        .frame(height: 44)
+        .frame(minHeight: 44)
     }
 
     private var isError: Bool {

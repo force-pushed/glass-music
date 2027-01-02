@@ -15,12 +15,8 @@ struct QQWebLoginPanel: View {
 
     var body: some View {
         let _ = theme.accent
-        VStack(spacing: 10) {
-            Text("在下方网页右上角点「登录」，完成后手动点击下方「同步登录状态」")
-                .font(GlassFont.appFont(12))
-                .foregroundStyle(Color.glassComment)
-                .multilineTextAlignment(.center)
-                .padding(.horizontal, 20)
+        VStack(spacing: 14) {
+            LoginInstructionCard(text: "在下方网页右上角点「登录」，完成后手动点击下方「同步登录状态」")
 
             ZStack {
                 QQWebView(onLoaded: { pageLoaded = true })
@@ -57,8 +53,8 @@ struct QQWebLoginPanel: View {
                 .font(GlassFont.appFont(14, .semibold))
                 .foregroundStyle(Color.white)
                 .frame(maxWidth: .infinity)
-                .padding(.vertical, 12)
-                .background(Color.glassAmber, in: Capsule())
+                .frame(minHeight: 48)
+                .background(Color.glassAmber, in: RoundedRectangle(cornerRadius: 20))
             }
             .buttonStyle(GlassPressButtonStyle(scale: 0.96))
             .disabled(syncing)
@@ -126,19 +122,15 @@ struct QQCookieImportPanel: View {
     var body: some View {
         let _ = theme.accent
         VStack(spacing: 12) {
-            Text("电脑浏览器打开 https://y.qq.com 登录 QQ 后，按 F12 → Network → 刷新页面，点任意请求，复制 Request Headers 里的整段 Cookie 粘贴到下方")
-                .font(GlassFont.appFont(12))
-                .foregroundStyle(Color.glassComment)
-                .multilineTextAlignment(.center)
-                .padding(.horizontal, 20)
+            LoginInstructionCard(text: "电脑浏览器打开 https://y.qq.com 登录 QQ 后，按 F12 → Network → 刷新页面，点任意请求，复制 Request Headers 里的整段 Cookie 粘贴到下方")
 
             TextEditor(text: $cookieText)
                 .font(GlassFont.appFont(11, .regular, .monospaced))
                 .glassScrollContentBackgroundHidden()
                 .padding(10)
-                .background { GlassSurface(shape: RoundedRectangle(cornerRadius: 14, style: .continuous)) }
-                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                .frame(height: 160)
+                .background { GlassSurface(shape: RoundedRectangle(cornerRadius: 20, style: .continuous)) }
+                .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                .frame(minHeight: 160, maxHeight: 220)
                 .padding(.horizontal, 20)
 
             if !message.isEmpty {

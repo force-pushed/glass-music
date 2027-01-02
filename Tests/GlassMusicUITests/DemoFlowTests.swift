@@ -17,10 +17,12 @@ final class DemoFlowTests: XCTestCase {
 
         let playlistRow = app.staticTexts["演示歌单"].firstMatch
         XCTAssertTrue(playlistRow.waitForExistence(timeout: 15), "音乐库里没有「演示歌单」")
+        UITestSupport.snapshot(app, name: "redesign-library", test: self)
         playlistRow.tap()
 
         let song = UITestSupport.element(app, "song-netease--1")
         XCTAssertTrue(song.waitForExistence(timeout: 15), "歌单里没有演示歌曲行")
+        UITestSupport.snapshot(app, name: "redesign-playlist", test: self)
         song.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
 
         let opened = UITestSupport.openDemoPlayer(app, waitingFor: "player-close", test: self,
@@ -37,6 +39,15 @@ final class DemoFlowTests: XCTestCase {
         UITestSupport.snapshot(app, name: "demo-lyrics", test: self)
         smallCover.tap()
         XCTAssertTrue(cover.waitForExistence(timeout: 12))
+
+        let queue = app.buttons["player-queue"].firstMatch
+        XCTAssertTrue(queue.waitForExistence(timeout: 8))
+        queue.tap()
+        let queueDone = app.buttons["queue-close"].firstMatch
+        XCTAssertTrue(queueDone.waitForExistence(timeout: 8))
+        UITestSupport.snapshot(app, name: "redesign-queue", test: self)
+        queueDone.tap()
+        XCTAssertTrue(cover.waitForExistence(timeout: 12))
         app.buttons["player-close"].firstMatch.tap()
         XCTAssertTrue(UITestSupport.element(app, "mini-player").waitForExistence(timeout: 12))
         XCTAssertFalse(app.buttons["player-close"].firstMatch.exists)
@@ -45,10 +56,26 @@ final class DemoFlowTests: XCTestCase {
     func testTabSwitchesLeaveProfileComponentsReachable() throws {
         let app = XCUIApplication()
         UITestSupport.launchDemo(app)
+        let firstTab = app.tabBars.buttons["首页"].firstMatch
+        XCTAssertTrue(firstTab.waitForExistence(timeout: 15))
+        firstTab.tap()
+        Thread.sleep(forTimeInterval: 1.2)
+        UITestSupport.snapshot(app, name: "redesign-discover", test: self)
         for tab in ["搜索", "音乐库", "我的"] {
             let button = app.tabBars.buttons[tab].firstMatch
             XCTAssertTrue(button.waitForExistence(timeout: 15))
             button.tap()
+            if tab == "搜索" {
+                // Allow the existing configurable tab transition to settle.
+                Thread.sleep(forTimeInterval: 1.2)
+                let featured = app.buttons["search-featured-trending"].firstMatch
+                XCTAssertTrue(featured.waitForExistence(timeout: 10))
+                UITestSupport.snapshot(app, name: "redesign-search", test: self)
+                featured.tap()
+                let result = UITestSupport.element(app, "song-netease--1")
+                XCTAssertTrue(result.waitForExistence(timeout: 10), "热搜入口应打开真实演示歌曲结果")
+                UITestSupport.snapshot(app, name: "redesign-search-results", test: self)
+            }
         }
 
         let settings = app.buttons["profile-settings-button"].firstMatch
@@ -135,6 +162,7 @@ final class DemoFlowTests: XCTestCase {
 
     func testChoosePageTransitionAndSwitchActualTabs() throws {
         let app = XCUIApplication()
+        app.launchArguments += ["-glass.themeMode", "dark"]
         UITestSupport.launchDemo(app)
         let profile = app.tabBars.buttons["我的"].firstMatch
         let settings = app.buttons["profile-settings-button"].firstMatch
@@ -157,6 +185,7 @@ final class DemoFlowTests: XCTestCase {
         let cover = app.buttons["page-transition-cover"].firstMatch
         XCTAssertTrue(current.waitForExistence(timeout: 10))
         XCTAssertTrue(cover.waitForExistence(timeout: 10))
+        UITestSupport.snapshot(app, name: "redesign-settings-dark-motion", test: self)
         if !cover.isHittable { app.swipeUp() }
         cover.tap()
         XCTAssertEqual(current.label, "压过来")

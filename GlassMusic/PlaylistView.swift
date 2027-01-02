@@ -55,16 +55,22 @@ struct PlaylistView: View {
                 } else {
                     List {
                         header
-                            .listRowInsets(GlassListSpacing.listRowInsets)
+                            .listRowInsets(EdgeInsets(top: 4, leading: 20, bottom: 4, trailing: 20))
                             .listRowBackground(Color.clear)
                             .listRowSeparator(.hidden)
                         Section {
+                            if displayedTracks.isEmpty {
+                                CollectionEmptyCard(icon: "music.note.list", text: glassLocalized("没有找到歌曲", "No songs found"))
+                                    .listRowInsets(EdgeInsets(top: 4, leading: 20, bottom: 4, trailing: 20))
+                                    .listRowBackground(Color.clear)
+                                    .listRowSeparator(.hidden)
+                            }
                             ForEach(Array(displayedTracks.enumerated()), id: \.element.identityKey) { index, song in
                                 SongCell(song: song, glassRow: true, playbackContext: displayedTracks, playbackIndex: index) {
                                     player.play(songs: displayedTracks, startAt: index)
                                 }
                                 // List 默认每行上下各 11pt 内边距，加上 SongCell 自己的留白会显得很松散；统一用令牌
-                                .listRowInsets(GlassListSpacing.listRowInsets)
+                                .listRowInsets(EdgeInsets(top: 4, leading: 20, bottom: 4, trailing: 20))
                                 .listRowBackground(Color.clear)
                                 .listRowSeparator(.hidden)
                             }
@@ -82,24 +88,11 @@ struct PlaylistView: View {
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 14) {
-            HStack(spacing: isNativeClean ? 18 : 14) {
-                CoverImage(url: playlist.coverURL, size: 96, cornerRadius: 18)
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(playlist.name)
-                        .font(GlassFont.appFont(18, .bold))
-                        .foregroundStyle(Color.glassLabel)
-                        .lineLimit(2)
-                    if !playlist.creatorName.isEmpty {
-                        Text(playlist.creatorName)
-                            .font(GlassFont.appFont(12))
-                            .foregroundStyle(Color.glassComment)
-                    }
-                    Text(glassSongCountText(tracks.count))
-                        .font(GlassFont.appFont(12))
-                        .foregroundStyle(Color.glassComment)
-                }
-                Spacer(minLength: 0)
-            }
+            CollectionIntro(
+                title: playlist.name,
+                subtitle: [playlist.creatorName, glassSongCountText(tracks.count)].filter { !$0.isEmpty }.joined(separator: " · "),
+                coverURL: playlist.coverURL
+            )
             HStack(spacing: 10) {
                 GlassButton(title: "播放全部", systemName: "play.fill", prominent: true) {
                     player.play(songs: displayedTracks, startAt: 0)
@@ -130,7 +123,7 @@ struct PlaylistView: View {
                     }
                 }
                 .padding(.horizontal, 12)
-                .padding(.vertical, 9)
+                .frame(minHeight: 48)
                 .background { GlassSurface(shape: RoundedRectangle(cornerRadius: 14, style: .continuous)) }
 
                 if !hideSortButton {
@@ -144,15 +137,14 @@ struct PlaylistView: View {
                         Image(systemName: "arrow.up.arrow.down")
                             .font(.system(size: 14, weight: .semibold))
                             .foregroundStyle(Color.glassAmber)
-                            .frame(width: 38, height: 38)
+                            .frame(width: 44, height: 44)
                             .background { GlassSurface(shape: Circle()) }
                     }
                     .buttonStyle(GlassPressButtonStyle())
                 }
             }
         }
-        .padding(14)
-        .background { GlassSurface(shape: RoundedRectangle(cornerRadius: 24, style: .continuous)) }
+        .padding(.vertical, 8)
     }
 
     /// 歌单内搜索 + 排序后的列表

@@ -27,9 +27,17 @@ struct SavedAccountsSection: View {
                     .font(GlassFont.appFont(12, .semibold))
                     .foregroundStyle(Color.glassComment)
                     .padding(.horizontal, 4)
-                ForEach(list) { account in
-                    row(account)
+                VStack(spacing: 0) {
+                    ForEach(Array(list.enumerated()), id: \.element.id) { index, account in
+                        row(account)
+                        if index < list.count - 1 {
+                            Divider()
+                                .overlay(Color.glassComment.opacity(0.12))
+                                .padding(.leading, 62)
+                        }
+                    }
                 }
+                .background { GlassPane(shape: RoundedRectangle(cornerRadius: 20, style: .continuous)) }
             }
             .confirmationDialog("移除此账号？", isPresented: Binding(get: { pendingRemove != nil }, set: { if !$0 { pendingRemove = nil } }), titleVisibility: .visible) {
                 Button("移除", role: .destructive) {
@@ -63,7 +71,7 @@ struct SavedAccountsSection: View {
                         .foregroundStyle(Color.glassComment)
                 }
             }
-            .frame(width: 32, height: 32)
+            .frame(width: 40, height: 40)
 
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
@@ -99,7 +107,7 @@ struct SavedAccountsSection: View {
                         .font(GlassFont.appFont(12, .semibold))
                         .foregroundStyle(Color.glassAmber)
                         .padding(.horizontal, 12)
-                        .padding(.vertical, 6)
+                        .frame(minHeight: 44)
                         .background { GlassSurface(shape: Capsule()) }
                 }
                 .buttonStyle(GlassPressButtonStyle(scale: 0.95))
@@ -112,17 +120,14 @@ struct SavedAccountsSection: View {
                 Image(systemName: "trash")
                     .font(.system(size: 13))
                     .foregroundStyle(Color.glassComment)
-                    .frame(width: 28, height: 28)
+                    .frame(width: 44, height: 44)
                     .contentShape(Circle())
             }
             .buttonStyle(GlassPressButtonStyle(scale: 0.9))
             .accessibilityLabel("移除账号")
         }
         .padding(.horizontal, 12)
-        .padding(.vertical, 10)
-        .background {
-            GlassPane(shape: RoundedRectangle(cornerRadius: 16, style: .continuous))
-        }
+        .padding(.vertical, 8)
     }
 
     private func switchTo(_ account: StoredAccount) {

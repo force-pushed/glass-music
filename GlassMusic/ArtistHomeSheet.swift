@@ -45,7 +45,7 @@ struct ArtistHomeSheet: View {
                         }
                     } else {
                         ScrollView {
-                            VStack(alignment: .leading, spacing: 14) {
+                            VStack(alignment: .leading, spacing: 22) {
                                 artistHeader
                                 hotSongsSection
                                 if artistSource == .netease {
@@ -72,44 +72,23 @@ struct ArtistHomeSheet: View {
     }
 
     private var artistHeader: some View {
-        HStack(spacing: 14) {
-            AsyncImage(url: artist?.coverURL) { phase in
-                if case .success(let image) = phase {
-                    image.resizable().scaledToFill()
-                } else {
-                    Image(systemName: "person.fill")
-                        .font(.system(size: 30))
-                        .foregroundStyle(Color.glassComment)
-                }
-            }
-            .frame(width: 72, height: 72)
-            .clipShape(Circle())
-            .background(Color.glassGlassFill, in: Circle())
-
-            VStack(alignment: .leading, spacing: 6) {
-                Text(artist?.name ?? artistName)
-                    .font(GlassFont.appFont(20, .bold))
-                    .foregroundStyle(Color.glassLabel)
-                    .lineLimit(1)
-                    .truncationMode(.tail)
-                    .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
-                Text(artistSource == .netease
-                     ? glassLocalized("热门歌曲 \(hotSongs.count) 首 · 专辑 \(albums.count) 张", "Popular songs: \(hotSongs.count) · Albums: \(albums.count)")
-                     : glassLocalized("热门歌曲 \(hotSongs.count) 首", "Popular songs: \(hotSongs.count)"))
-                    .font(GlassFont.appFont(12))
-                    .foregroundStyle(Color.glassComment)
-            }
-            Spacer()
-        }
-        .padding(.horizontal, 16)
+        CollectionIntro(
+            title: artist?.name ?? artistName,
+            subtitle: artistSource == .netease
+                ? glassLocalized("热门歌曲 \(hotSongs.count) 首 · 专辑 \(albums.count) 张", "Popular songs: \(hotSongs.count) · Albums: \(albums.count)")
+                : glassLocalized("热门歌曲 \(hotSongs.count) 首", "Popular songs: \(hotSongs.count)"),
+            coverURL: artist?.coverURL,
+            icon: "person.fill"
+        )
+        .padding(.horizontal, 20)
     }
 
     private var hotSongsSection: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text("热门歌曲")
-                .font(GlassFont.appFont(17, .bold))
+                .font(GlassFont.appFont(21, .bold))
                 .foregroundStyle(Color.glassLabel)
-                .padding(.horizontal, 16)
+                .padding(.horizontal, 20)
             if !hotSongs.isEmpty {
                 HStack(spacing: 10) {
                     Button {
@@ -121,7 +100,7 @@ struct ArtistHomeSheet: View {
                             .font(GlassFont.appFont(13, .semibold))
                             .foregroundStyle(.white)
                             .frame(maxWidth: .infinity)
-                            .padding(.vertical, 9)
+                            .frame(minHeight: 44)
                             .background(Capsule().fill(Color.glassAmber))
                     }
                     .buttonStyle(.plain)
@@ -134,12 +113,12 @@ struct ArtistHomeSheet: View {
                             .font(GlassFont.appFont(13, .semibold))
                             .foregroundStyle(Color.glassAmber)
                             .frame(maxWidth: .infinity)
-                            .padding(.vertical, 9)
+                            .frame(minHeight: 44)
                             .background(Capsule().strokeBorder(Color.glassAmber.opacity(0.5), lineWidth: 1))
                     }
                     .buttonStyle(.plain)
                 }
-                .padding(.horizontal, 16)
+                .padding(.horizontal, 20)
                 .padding(.bottom, 2)
             }
             if !hotSongs.isEmpty {
@@ -162,16 +141,16 @@ struct ArtistHomeSheet: View {
                     }
                 }
                 .padding(.horizontal, 12)
-                .padding(.vertical, 9)
+                .frame(minHeight: 48)
                 .background { GlassSurface(shape: RoundedRectangle(cornerRadius: 14, style: .continuous)) }
-                .padding(.horizontal, 16)
+                .padding(.horizontal, 20)
                 .padding(.bottom, 2)
             }
             if hotSongs.isEmpty {
                 Text("暂无歌曲")
                     .font(GlassFont.appFont(13))
                     .foregroundStyle(Color.glassComment)
-                    .padding(.horizontal, 16)
+                    .padding(.horizontal, 20)
             } else {
                 LazyVStack(spacing: GlassListSpacing.tightGap) {
                     ForEach(Array(displayedHotSongs.enumerated()), id: \.element.identityKey) { index, song in
@@ -184,7 +163,7 @@ struct ArtistHomeSheet: View {
                                     .font(GlassFont.appFont(13, .semibold, .rounded))
                                     .foregroundStyle(index < 3 ? Color.glassAmber : Color.glassComment)
                                     .frame(width: 22)
-                                CoverImage(url: song.coverURL, size: 40, cornerRadius: 8)
+                                CoverImage(url: song.coverURL, size: 50, cornerRadius: 12)
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(song.name)
                                         .font(GlassFont.appFont(14, .medium))
@@ -202,8 +181,9 @@ struct ArtistHomeSheet: View {
                                 .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
                                 Spacer(minLength: 0)
                             }
-                            .padding(.vertical, 6)
-                            .padding(.horizontal, 16)
+                            .padding(10)
+                            .background { GlassPane(shape: RoundedRectangle(cornerRadius: 20)) }
+                            .padding(.horizontal, 20)
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
@@ -238,30 +218,32 @@ struct ArtistHomeSheet: View {
     private var albumsSection: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text("专辑")
-                .font(GlassFont.appFont(17, .bold))
+                .font(GlassFont.appFont(21, .bold))
                 .foregroundStyle(Color.glassLabel)
-                .padding(.horizontal, 16)
+                .padding(.horizontal, 20)
             if albums.isEmpty {
                 Text("暂无专辑")
                     .font(GlassFont.appFont(13))
                     .foregroundStyle(Color.glassComment)
-                    .padding(.horizontal, 16)
+                    .padding(.horizontal, 20)
             } else {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 100), spacing: 10)], spacing: 12) {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 138), spacing: 12)], spacing: 12) {
                     ForEach(albums) { album in
                         Button {
                             playAlbum(album)
                         } label: {
                             VStack(alignment: .leading, spacing: 6) {
-                                CoverImage(url: album.coverURL, size: 88, cornerRadius: 12)
-                                    .frame(maxWidth: .infinity)
+                                GeometryReader { proxy in
+                                    CoverImage(url: album.coverURL, size: max(1, proxy.size.width), cornerRadius: 14)
+                                }
+                                .aspectRatio(1, contentMode: .fit)
                                 Text(album.name)
-                                    .font(GlassFont.appFont(11, .medium))
+                                    .font(GlassFont.appFont(14, .semibold))
                                     .foregroundStyle(Color.glassLabel)
                                     .lineLimit(1)
                                 if let count = album.trackCount {
                                     Text(glassSongCountText(count))
-                                        .font(GlassFont.appFont(10))
+                                        .font(GlassFont.appFont(12))
                                         .foregroundStyle(Color.glassComment)
                                 }
                             }

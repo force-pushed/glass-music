@@ -13,6 +13,10 @@ struct SyncedPlaylistOrderSheet: View {
     var body: some View {
         GlassNavigationStack {
             List {
+                CollectionIntro(title: title, subtitle: glassLocalized("拖动以调整显示顺序", "Drag to reorder"), icon: "list.number")
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+                    .listRowInsets(EdgeInsets(top: 8, leading: 20, bottom: 8, trailing: 20))
                 if playlists.isEmpty {
                     EmptyStateView(icon: "music.note.list", text: "暂无可排序的云端歌单")
                         .listRowBackground(Color.clear)
@@ -20,7 +24,7 @@ struct SyncedPlaylistOrderSheet: View {
                 } else {
                     ForEach(playlists) { playlist in
                         HStack(spacing: 12) {
-                            CoverImage(url: playlist.coverURL, size: 44, cornerRadius: 10)
+                            CoverImage(url: playlist.coverURL, size: 50, cornerRadius: 12)
                             VStack(alignment: .leading, spacing: 3) {
                                 Text(playlist.name)
                                     .font(GlassFont.appFont(15, .medium))

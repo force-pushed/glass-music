@@ -1,9 +1,9 @@
 import SwiftUI
 import UIKit
 
-// MARK: - 榜单 / 今日推荐详情页（深色大图版式：全宽方图 + 渐隐 + 深色整页）
+// MARK: - 榜单 / 今日推荐详情页（深色编辑式布局）
 
-/// 深色整页背景（头图底部的渐隐本身就停在同一个深色上，自然过渡到页面）
+/// 深色整页背景
 struct MediaDetailBackground: View {
     var body: some View {
         Color(red: 0.07, green: 0.07, blue: 0.08)
@@ -11,7 +11,7 @@ struct MediaDetailBackground: View {
     }
 }
 
-/// 大图头：全宽正方形封面 + 从下部渐隐到页面底色 + 居中标题 / 平台 / 曲数
+/// 编辑式头图：宽幅封面与独立标题，不让复杂封面影响文字可读性。
 struct MediaHeroHeader: View {
     let coverURL: URL?
     let title: String
@@ -19,41 +19,41 @@ struct MediaHeroHeader: View {
     let count: Int
 
     var body: some View {
-        ZStack(alignment: .bottom) {
-            coverLayer
-                .frame(maxWidth: .infinity)
-                .frame(height: UIScreen.main.bounds.width)
-                .clipped()
-
-            LinearGradient(
-                stops: [
-                    .init(color: .black.opacity(0.0), location: 0.40),
-                    .init(color: .black.opacity(0.55), location: 0.72),
-                    .init(color: Color(red: 0.07, green: 0.07, blue: 0.08), location: 1.0),
-                ],
-                startPoint: .top, endPoint: .bottom
-            )
-            .frame(maxWidth: .infinity)
-            .frame(height: UIScreen.main.bounds.width)
-
-            VStack(spacing: 6) {
-                Text(title)
-                    .font(.system(size: 30, weight: .bold))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.55)
-                Text(subtitle)
-                    .font(.system(size: 15, weight: .medium))
-                    .foregroundStyle(.white.opacity(0.88))
-                Text("\(count) 首")
-                    .font(.system(size: 12))
-                    .foregroundStyle(.white.opacity(0.6))
+        VStack(alignment: .leading, spacing: 14) {
+            ZStack {
+                Rectangle().fill(Color.white.opacity(0.05))
+                GeometryReader { proxy in
+                    coverLayer
+                        .frame(width: proxy.size.width, height: proxy.size.height)
+                        .clipped()
+                }
             }
-            .foregroundStyle(.white)
-            .multilineTextAlignment(.center)
-            .padding(.horizontal, 24)
-            .padding(.bottom, 16)
-            .shadow(color: .black.opacity(0.45), radius: 8, y: 2)
+            .aspectRatio(1.45, contentMode: .fit)
+            .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: 20, style: .continuous)
+                    .strokeBorder(Color.white.opacity(0.14), lineWidth: 1)
+            }
+
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 8) {
+                    Text(subtitle)
+                        .font(GlassFont.appFont(12, .semibold))
+                    Text("·")
+                    Text(glassSongCountText(count))
+                        .font(GlassFont.appFont(12))
+                }
+                .foregroundStyle(.white.opacity(0.72))
+                Text(title)
+                    .font(GlassFont.appFont(30, .bold))
+                    .foregroundStyle(.white)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityAddTraits(.isHeader)
+            }
         }
+        .frame(maxWidth: 620, alignment: .leading)
+        .padding(.horizontal, 20)
+        .padding(.top, 64)
         .frame(maxWidth: .infinity)
     }
 
@@ -94,7 +94,7 @@ struct MediaActionBar: View {
     let songs: [Song]
 
     var body: some View {
-        HStack(spacing: 26) {
+        HStack(spacing: 12) {
             roundButton(systemName: "shuffle") {
                 guard !songs.isEmpty else { return }
                 GlassHaptics.tap()
@@ -109,17 +109,19 @@ struct MediaActionBar: View {
                     Image(systemName: "play.fill")
                         .font(.system(size: 14, weight: .bold))
                     Text("播放")
-                        .font(.system(size: 16, weight: .semibold))
+                        .font(GlassFont.appFont(16, .semibold))
                 }
                 .foregroundStyle(.black)
-                .frame(width: 176, height: 50)
-                .background(Capsule().fill(.white))
+                .frame(maxWidth: .infinity, minHeight: 50)
+                .background(RoundedRectangle(cornerRadius: 16).fill(.white))
             }
             .buttonStyle(GlassPressButtonStyle(scale: 0.96))
             roundButton(systemName: "arrow.down") {
                 downloadAll()
             }
         }
+        .frame(maxWidth: 620)
+        .padding(.horizontal, 20)
         .frame(maxWidth: .infinity)
         .padding(.top, 18)
     }
@@ -134,6 +136,7 @@ struct MediaActionBar: View {
                 .overlay(Circle().strokeBorder(Color.white.opacity(0.10), lineWidth: 0.6))
         }
         .buttonStyle(GlassPressButtonStyle(scale: 0.92))
+        .accessibilityLabel(systemName == "shuffle" ? glassLocalized("随机播放", "Shuffle") : glassLocalized("下载全部", "Download all"))
     }
 
     private func downloadAll() {
@@ -165,7 +168,7 @@ struct MediaDetailDescription: View {
             .font(.system(size: 13))
             .foregroundStyle(.white.opacity(0.75))
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 16)
+            .padding(.horizontal, 20)
             .padding(.top, 16)
     }
 }
@@ -194,16 +197,12 @@ struct MediaSearchField: View {
                         .foregroundStyle(.white.opacity(0.5))
                 }
                 .buttonStyle(.plain)
-            } else {
-                Image(systemName: "star")
-                    .font(.system(size: 15))
-                    .foregroundStyle(.white.opacity(0.85))
             }
         }
-        .padding(.horizontal, 16)
-        .frame(height: 46)
+        .padding(.horizontal, 20)
+        .frame(minHeight: 48)
         .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.white.opacity(0.06)))
-        .padding(.horizontal, 16)
+        .padding(.horizontal, 20)
         .padding(.top, 14)
     }
 }
@@ -214,7 +213,7 @@ struct MediaDetailDivider: View {
         Rectangle()
             .fill(Color.white.opacity(0.12))
             .frame(height: 1)
-            .padding(.horizontal, 16)
+            .padding(.horizontal, 20)
             .padding(.top, 16)
     }
 }
@@ -258,7 +257,7 @@ struct MediaDetailTopBar: View {
                 Image(systemName: "chevron.left")
                     .font(.system(size: 16, weight: .semibold))
                     .foregroundStyle(.white)
-                    .frame(width: 42, height: 42)
+                    .frame(width: 44, height: 44)
                     .background {
                         ZStack {
                             Circle().fill(.ultraThinMaterial)
@@ -295,7 +294,7 @@ struct MediaDetailTopBar: View {
                         avatarPlaceholderIcon
                     }
                 }
-                .frame(width: 42, height: 42)
+                .frame(width: 44, height: 44)
                 .overlay {
                     Circle().strokeBorder(Color.white.opacity(0.18), lineWidth: 0.8)
                 }
@@ -309,5 +308,90 @@ struct MediaDetailTopBar: View {
         Image(systemName: "person.crop.circle.fill")
             .font(.system(size: 26))
             .foregroundStyle(.white.opacity(0.85))
+    }
+}
+
+// Shared editorial collection components used by library and detail sheets.
+struct CollectionEmptyCard: View {
+    let icon: String
+    let text: String
+
+    var body: some View {
+        HStack(alignment: .center, spacing: 14) {
+            Image(systemName: icon)
+                .font(.system(size: 21, weight: .medium))
+                .foregroundStyle(Color.glassAmber)
+                .frame(width: 48, height: 48)
+                .background(Color.glassAmber.opacity(0.11), in: RoundedRectangle(cornerRadius: 14))
+                .accessibilityHidden(true)
+            Text(LocalizedStringKey(text))
+                .font(GlassFont.appFont(14, .medium))
+                .foregroundStyle(Color.glassComment)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background { GlassPane(shape: RoundedRectangle(cornerRadius: 20, style: .continuous)) }
+    }
+}
+
+struct CollectionIntro: View {
+    @Environment(\.sizeCategory) private var sizeCategory
+    let title: String
+    let subtitle: String
+    var coverURL: URL? = nil
+    var icon: String = "music.note.list"
+    var compact = false
+
+    private var artworkSize: CGFloat { compact ? 56 : 96 }
+
+    var body: some View {
+        Group {
+            if sizeCategory.isAccessibilityCategory {
+                VStack(alignment: .leading, spacing: 12) {
+                    artwork
+                    details
+                }
+            } else {
+                HStack(alignment: .center, spacing: 16) {
+                    artwork
+                    details
+                    Spacer(minLength: 0)
+                }
+            }
+        }
+        .padding(compact ? 10 : 16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background { GlassSurface(shape: RoundedRectangle(cornerRadius: 20, style: .continuous)) }
+    }
+
+    private var artwork: some View {
+        ZStack {
+            CoverImage(url: coverURL, size: artworkSize, cornerRadius: compact ? 13 : 18)
+            if coverURL == nil {
+                RoundedRectangle(cornerRadius: 18)
+                    .fill(Color.glassAmber.opacity(0.13))
+                Image(systemName: icon)
+                    .font(.system(size: 32, weight: .light))
+                    .foregroundStyle(Color.glassAmber)
+            }
+        }
+        .frame(width: artworkSize, height: artworkSize)
+        .accessibilityHidden(true)
+    }
+
+    private var details: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(title)
+                .font(GlassFont.appFont(compact ? 18 : 25, .bold))
+                .foregroundStyle(Color.glassLabel)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+            Text(subtitle)
+                .font(GlassFont.appFont(13, .medium))
+                .foregroundStyle(Color.glassComment)
+                .fixedSize(horizontal: false, vertical: true)
+        }
     }
 }

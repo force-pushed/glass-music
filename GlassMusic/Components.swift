@@ -82,13 +82,14 @@ enum GlassHaptics {
 // MARK: - 按压动效
 
 struct GlassPressButtonStyle: ButtonStyle {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var scale: CGFloat = 0.94
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .scaleEffect(configuration.isPressed ? scale : 1)
+            .scaleEffect(configuration.isPressed && !reduceMotion ? scale : 1)
             .brightness(configuration.isPressed ? 0.025 : 0)
-            .animation(.spring(response: 0.24, dampingFraction: 0.82), value: configuration.isPressed)
+            .animation(reduceMotion ? nil : .spring(response: 0.24, dampingFraction: 0.82), value: configuration.isPressed)
     }
 }
 
@@ -291,7 +292,7 @@ struct GlassSurface<S: Shape>: View {
 // MARK: - 通用卡片（跟随全局 UI 样式）
 
 struct GlassCard<Content: View>: View {
-    var cornerRadius: CGFloat = 24
+    var cornerRadius: CGFloat = 20
     @AppStorage("glass.uiStyle") private var uiStyleRaw = GlassUIStyle.liquid.rawValue
     @AppStorage(GlassLiquidGlassPreference.key) private var liquidEffects = GlassLiquidGlassPreference.defaultValue
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
@@ -744,9 +745,10 @@ struct SectionHeader: View {
     }
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
+        HStack(alignment: .center, spacing: 10) {
             Text(LocalizedStringKey(title))
-                .font(GlassFont.appFont(isNativeClean ? 26 : 21, .bold))
+                .font(GlassFont.appFont(isNativeClean ? 26 : 23, .bold))
+                .accessibilityAddTraits(.isHeader)
                 .foregroundStyle(titleColor)
             Spacer()
             if let trailing {
@@ -760,6 +762,9 @@ struct SectionHeader: View {
                             .font(.system(size: 10, weight: .semibold))
                     }
                     .foregroundStyle(trailingColor)
+                    .padding(.leading, 8)
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(GlassPressButtonStyle(scale: 0.9))
             }
@@ -776,15 +781,18 @@ struct EmptyStateView: View {
     var body: some View {
         VStack(spacing: 12) {
             Image(systemName: icon)
-                .font(.system(size: 44, weight: .light))
-                .foregroundStyle(Color.glassComment)
+                .font(.system(size: 28, weight: .medium))
+                .foregroundStyle(Color.glassAmber)
+                .frame(width: 64, height: 64)
+                .background { GlassSurface(shape: RoundedRectangle(cornerRadius: 20, style: .continuous)) }
             Text(LocalizedStringKey(text))
                 .font(GlassFont.appFont(14))
                 .foregroundStyle(Color.glassComment)
                 .multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 48)
+        .padding(24)
+        .background { GlassSurface(shape: RoundedRectangle(cornerRadius: 20, style: .continuous)) }
     }
 }
 
@@ -804,7 +812,8 @@ struct ErrorStateView: View {
             GlassButton(title: "重试", systemName: "arrow.clockwise", action: retry)
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 40)
+        .padding(24)
+        .background { GlassSurface(shape: RoundedRectangle(cornerRadius: 20, style: .continuous)) }
     }
 }
 

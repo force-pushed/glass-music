@@ -12,7 +12,8 @@ struct SearchHistorySection: View {
             VStack(alignment: .leading, spacing: 12) {
                 HStack {
                     Text("历史搜索")
-                        .font(GlassFont.appFont(15, .bold))
+                        .font(GlassFont.appFont(20, .bold))
+                        .accessibilityAddTraits(.isHeader)
                         .foregroundStyle(Color.glassLabel)
                     Spacer()
                     Button {
@@ -23,6 +24,8 @@ struct SearchHistorySection: View {
                         Label("清空", systemImage: "trash")
                             .font(GlassFont.appFont(12, .medium))
                             .foregroundStyle(Color.glassComment)
+                            .frame(minHeight: 44)
+                            .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                 }
@@ -33,7 +36,7 @@ struct SearchHistorySection: View {
                         }
                     }
                 } else {
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 92), spacing: 8)], alignment: .leading, spacing: 8) {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 132), spacing: 8)], alignment: .leading, spacing: 8) {
                         ForEach(store.history, id: \.self) { word in
                             historyChip(word)
                         }
@@ -44,7 +47,7 @@ struct SearchHistorySection: View {
     }
 
     private func historyChip(_ word: String) -> some View {
-        HStack(spacing: 6) {
+        HStack(spacing: 0) {
             Button {
                 GlassHaptics.tap()
                 onSelect(word)
@@ -55,14 +58,12 @@ struct SearchHistorySection: View {
                     Text(word)
                         .font(GlassFont.appFont(13, .medium))
                         .lineLimit(1)
+                        .frame(maxWidth: 114, alignment: .leading)
                 }
                 .foregroundStyle(Color.glassLabel)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 7)
-                .background {
-                    GlassPane(shape: Capsule())
-                }
-                .contentShape(Capsule())
+                .padding(.leading, 12)
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             Button {
@@ -72,10 +73,14 @@ struct SearchHistorySection: View {
                 Image(systemName: "xmark")
                     .font(.system(size: 9, weight: .bold))
                     .foregroundStyle(Color.glassComment.opacity(0.8))
-                    .frame(width: 16, height: 16)
+                    .frame(width: 27, height: 27)
                     .background(Circle().fill(Color.glassGlassFill))
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .accessibilityLabel(Text(glassLocalized("移除搜索记录：", "Remove search: ") + word))
         }
+        .background { GlassSurface(shape: Capsule()) }
     }
 }

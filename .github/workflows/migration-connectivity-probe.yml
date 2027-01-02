@@ -8,33 +8,52 @@ permissions:
   contents: read
 jobs:
   probe:
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-latest, xcode-27]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 10
     steps:
-      - name: Check deployment identity and public endpoints
+      - name: Verify restricted SSH and HTTPS before DNS switch
         env:
           SSH_KEY: ${{ secrets.GLASSMUSIC_SSH_KEY }}
         run: |
           set -euo pipefail
           umask 077
-          key="$(mktemp "$RUNNER_TEMP/migration-key.XXXXXX")"
-          trap 'rm -f "$key"' EXIT
-          printf '%s\n' "$SSH_KEY" > "$key"
-          test "$(ssh-keygen -y -f "$key" | ssh-keygen -lf - -E sha256 | awk '{print $2}')" = "SHA256:cCrYRWWAkkPlVYpA9Hu3EwCYSrG89DP4y3Zmfu6FGoE"
-          echo 'Existing GitHub deployment secret matches source server approved glassmusic-ci public key'
+          tmp="$(mktemp -d "$RUNNER_TEMP/migration-check.XXXXXX")"
+          trap 'rm -rf "$tmp"' EXIT
+          printf '%s\n' "$SSH_KEY" > "$tmp/key"
+          test "$(ssh-keygen -y -f "$tmp/key" | ssh-keygen -lf - -E sha256 | awk '{print $2}')" = "SHA256:cCrYRWWAkkPlVYpA9Hu3EwCYSrG89DP4y3Zmfu6FGoE"
           for host in 8.163.69.242 47.243.53.7; do
-            echo "=== $host ==="
-            curl -fsS --max-time 15 "http://$host/glassmusic/api/health" || true
-            echo
-            curl -fsS --max-time 15 -o /dev/null -w 'Manifest HTTP %{http_code}\n' "http://$host/glassmusic/update.json" || true
-            keys="$(ssh-keyscan -T 10 -t ed25519 "$host" 2>/dev/null || true)"
-            if [ -n "$keys" ]; then
-              fingerprint="$(printf '%s\n' "$keys" | ssh-keygen -lf - -E sha256 | awk '{print $2}' | sort -u)"
-              echo "SSH host fingerprint: $fingerprint"
-              if [ "$host" = 47.243.53.7 ]; then
-                test "$fingerprint" = "SHA256:fb0ZtFCa7mNcrqpr4xkgx7RxDQnNthAchPIhjy3vMQU"
-              fi
+            ssh-keyscan -T 15 -t ed25519 "$host" 2>/dev/null > "$tmp/host-$host"
+            fingerprint="$(ssh-keygen -lf "$tmp/host-$host" -E sha256 | awk '{print $2}' | sort -u)"
+            if [ "$host" = 47.243.53.7 ]; then
+              test "$fingerprint" = "SHA256:fb0ZtFCa7mNcrqpr4xkgx7RxDQnNthAchPIhjy3vMQU"
             else
-              echo 'SSH handshake did not complete'
+              test "$fingerprint" = "SHA256:KpqN1cQc2aRbVPuZrcUZ60dIc7DlWckes9on4y6Vs1I"
             fi
+            curl -fsS --max-time 15 "http://$host/glassmusic/api/health"
+            curl -fsS --max-time 15 "http://$host/glassmusic/update.json" > "$tmp/manifest-$host"
           done
+          ssh -o BatchMode=yes -o StrictHostKeyChecking=yes -o IdentitiesOnly=yes -o UserKnownHostsFile="$tmp/host-47.243.53.7" -o ConnectTimeout=10 -i "$tmp/key" glassmusic-deploy@47.243.53.7 'set -eu; test "$(id -un)" = glassmusic-deploy; test "$(id -Gn)" = glassmusic-deploy; test -w /var/www/glassmusic; test -w /var/www/glassmusic/glassmusic; test ! -w /etc/nginx/conf.d; test ! -r /etc/glassmusic-gateway.env; echo RESTRICTED_SSH_OK'
+          ssh -o BatchMode=yes -o StrictHostKeyChecking=yes -o IdentitiesOnly=yes -o UserKnownHostsFile="$tmp/host-8.163.69.242" -o ConnectTimeout=10 -i "$tmp/key" root@8.163.69.242 'test -w /var/www/glassmusic/glassmusic && echo LEGACY_MIRROR_SSH_OK'
+          marker=".cutover-probe-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-${RUNNER_OS}"
+          printf '%s\n' "$marker" > "$tmp/marker"
+          scp -o BatchMode=yes -o StrictHostKeyChecking=yes -o IdentitiesOnly=yes -o UserKnownHostsFile="$tmp/host-47.243.53.7" -o ConnectTimeout=10 -i "$tmp/key" "$tmp/marker" "glassmusic-deploy@47.243.53.7:/var/www/glassmusic/glassmusic/$marker"
+          ssh -o BatchMode=yes -o StrictHostKeyChecking=yes -o IdentitiesOnly=yes -o UserKnownHostsFile="$tmp/host-47.243.53.7" -o ConnectTimeout=10 -i "$tmp/key" glassmusic-deploy@47.243.53.7 "set -eu; test \"\$(cat '/var/www/glassmusic/glassmusic/$marker')\" = '$marker'; rm -- '/var/www/glassmusic/glassmusic/$marker'; echo STAGING_WRITE_OK"
+          for domain in glassmusic.xin www.glassmusic.xin; do
+            url="https://$domain"
+            opt=(--resolve "$domain:443:47.243.53.7" --connect-timeout 10 --max-time 45)
+            curl "${opt[@]}" -fsS "$url/glassmusic/update.json" > "$tmp/manifest-domain"
+            cmp "$tmp/manifest-domain" "$tmp/manifest-47.243.53.7"
+            curl "${opt[@]}" -fsS "$url/glassmusic/api/health"
+            test "$(curl "${opt[@]}" -sS -o /dev/null -w '%{http_code}' "$url/")" = 404
+            test "$(curl "${opt[@]}" -sS -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' --data '{}' "$url/glassmusic/api/relay")" = 401
+            test "$(curl "${opt[@]}" -sS -o /dev/null -w '%{http_code}' -H 'Range: bytes=0-1023' "$url/glassmusic/GlassMusic-153-v0.1.17-unsigned.ipa")" = 206
+            curl "${opt[@]}" -fsS -o "$tmp/current.ipa" "$url/glassmusic/GlassMusic-153-v0.1.17-unsigned.ipa"
+            test "$(wc -c < "$tmp/current.ipa" | tr -d ' ')" = 15307726
+            test "$(shasum -a 256 "$tmp/current.ipa" | awk '{print $1}')" = c9640d5de1816b08c352b955f6cd626af589905ccb46b5ceb83b4e0cf8009559
+            echo "$domain HTTPS, real IPA, root pause and restricted gateway verified"
+          done
+

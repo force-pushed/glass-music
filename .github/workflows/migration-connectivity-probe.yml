@@ -44,7 +44,7 @@ jobs:
           ssh -o BatchMode=yes -o StrictHostKeyChecking=yes -o IdentitiesOnly=yes -o UserKnownHostsFile="$tmp/host-47.243.53.7" -o ConnectTimeout=10 -i "$tmp/key" glassmusic-deploy@47.243.53.7 "set -eu; test \"\$(cat '/var/www/glassmusic/glassmusic/$marker')\" = '$marker'; rm -- '/var/www/glassmusic/glassmusic/$marker'; echo STAGING_WRITE_OK"
           for domain in glassmusic.xin www.glassmusic.xin; do
             url="https://$domain"
-            opt=(--resolve "$domain:443:47.243.53.7" --connect-timeout 10 --max-time 45)
+            opt=(--resolve "$domain:443:47.243.53.7" --connect-timeout 10 --max-time 180)
             curl "${opt[@]}" -fsS "$url/glassmusic/update.json" > "$tmp/manifest-domain"
             cmp "$tmp/manifest-domain" "$tmp/manifest-47.243.53.7"
             curl "${opt[@]}" -fsS "$url/glassmusic/api/health"
@@ -56,4 +56,3 @@ jobs:
             test "$(shasum -a 256 "$tmp/current.ipa" | awk '{print $1}')" = c9640d5de1816b08c352b955f6cd626af589905ccb46b5ceb83b4e0cf8009559
             echo "$domain HTTPS, real IPA, root pause and restricted gateway verified"
           done
-

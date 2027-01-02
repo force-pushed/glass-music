@@ -56,7 +56,7 @@ final class DemoFlowTests: XCTestCase {
     func testTabSwitchesLeaveProfileComponentsReachable() throws {
         let app = XCUIApplication()
         UITestSupport.launchDemo(app)
-        let firstTab = app.tabBars.buttons["首页"].firstMatch
+        let firstTab = app.tabBars.buttons["主页"].firstMatch
         XCTAssertTrue(firstTab.waitForExistence(timeout: 15))
         firstTab.tap()
         Thread.sleep(forTimeInterval: 1.2)
